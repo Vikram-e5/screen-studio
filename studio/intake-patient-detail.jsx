@@ -34,7 +34,7 @@ const IPD_BASE = {
     InstructionList:[{ Instruction:"Use Inpatient Facility for Other Facility as well." }],
     PatientInformation:{ InitialDocumentationStatus:"NOT VERIFIED", PendingReason:"HH - WAITING ON PCP VERIFICATION" },
   },
-  Attachments:[{ URL:"https://prod-client-phi-api-management.azure-api.net/element-5/attachments/78344022_cover.pdf", FileType:".pdf", AttachmentType:"", Location:"", Comments:"", EffectiveDateRange:{ FromDate:"", ToDate:"" } }],
+  Attachments:[{ URL:"https://prod-client-phi-api-management.azure-api.net/element-5/attachments/78344022_cover.pdf", FileType:".pdf", AttachmentType:"Episodic", Location:"/Bcode/Attachments/Referral/78344022_cover.pdf", Comments:"", EffectiveDateRange:{ FromDate:"07/15/2025", ToDate:"09/12/2025" } }],
   DataEntryStatus:"Pending", PatientID:"4001234", UniversalPatientID:"9980099",
   ReferralDocumentFileName:"referral-document-pacc_001_9980099_4001234.pdf",
   RPA_Chart_Status:"100", RPA_Event_Status_Reason:"[]:",
@@ -256,8 +256,7 @@ function IPDIntakeInfo({ d, row }) {
 
 
         <IPDCard id="sched" title="Scheduling" refs={refs}>
-          <IPDSub first>Evaluation Visits</IPDSub>
-          <IPDFields items={[["Requested Date of Evaluation",d.Scheduling.EvaluationVisits.RequestedDateOfEvaluation],["Skilled Disciplines",d.Scheduling.EvaluationVisits.SkilledDisciplines]]} />
+          <IPDTable cols={[["Skilled Discipline","Discipline"],["Requested Date of Evaluation","RequestedDateOfEvaluation"]]} rows={(()=>{ const ev=d.Scheduling.EvaluationVisits||{}; return String(ev.SkilledDisciplines||"").split(/[,\/]/).map(x=>x.trim()).filter(Boolean).map(x=>({ Discipline:x, RequestedDateOfEvaluation:ev.RequestedDateOfEvaluation||"—" })); })()} />
         </IPDCard>
 
         <IPDCard id="clinical" title="Clinical" refs={refs}>
@@ -270,7 +269,7 @@ function IPDIntakeInfo({ d, row }) {
         </IPDCard>
 
         <IPDCard id="attach" title="Attachments" refs={refs}>
-          <IPDTable cols={[["File",r=><a href="#" onClick={e=>e.preventDefault()} style={{color:IPD.blue,textDecoration:"none"}}>{fileName(r.URL)}</a>,"minmax(0,2fr)"],["File Type","FileType","minmax(0,1fr)"]]} rows={d.Attachments||[]} />
+          <IPDTable cols={[["File",r=><a href="#" onClick={e=>e.preventDefault()} style={{color:IPD.blue,textDecoration:"none"}}>{fileName(r.URL)}</a>,"minmax(0,2fr)"],["File Type","FileType","80px"],["Attachment Type","AttachmentType","minmax(0,1fr)"],["Location","Location","minmax(0,2fr)"],["Effective From",r=>(r.EffectiveDateRange||{}).FromDate||"—","minmax(0,1fr)"],["Effective To",r=>(r.EffectiveDateRange||{}).ToDate||"—","minmax(0,1fr)"]]} rows={d.Attachments||[]} />
         </IPDCard>
       </div>
     </div>

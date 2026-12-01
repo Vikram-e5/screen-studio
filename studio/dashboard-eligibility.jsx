@@ -154,9 +154,9 @@ function KpiIcon() {
     </div>
   );
 }
-function StatCard({ label, value, compact, fill }) {
+function StatCard({ label, value, compact, fill, onClick }) {
   if (compact) return (
-    <div title={label} style={{ flex: "1 1 0", minWidth: 0, height: 84, borderRadius: 5, background: "#fff", boxShadow: "inset 0 0 0 1.029px rgb(238,241,247), 0 4.115px 10.287px rgba(86,86,86,0.07)", display: "flex", alignItems: "center", gap: 8, padding: "0 10px", boxSizing: "border-box" }}>
+    <div title={label} onClick={onClick} style={{ cursor: onClick ? "pointer" : "default", flex: "1 1 0", minWidth: 0, height: 84, borderRadius: 5, background: "#fff", boxShadow: "inset 0 0 0 1.029px rgb(238,241,247), 0 4.115px 10.287px rgba(86,86,86,0.07)", display: "flex", alignItems: "center", gap: 8, padding: "0 10px", boxSizing: "border-box" }}>
       <KpiIcon />
       <div style={{ minWidth: 0 }}>
         <div style={{ font: "400 12px/15px Roboto", color: "rgb(126,139,153)", whiteSpace: "pre-line" }}>{label}</div>
@@ -165,7 +165,7 @@ function StatCard({ label, value, compact, fill }) {
     </div>
   );
   return (
-    <div title={fill ? label : undefined} style={{ flex: fill ? "1 1 0" : "1 1 auto", minWidth: fill ? 0 : undefined, height: 84, borderRadius: 5, background: "#fff", boxShadow: "inset 0 0 0 1.029px rgb(238,241,247), 0 4.115px 10.287px rgba(86,86,86,0.07)", display: "flex", alignItems: "center", gap: 10, padding: "0 16px 0 12px", boxSizing: "border-box" }}>
+    <div title={onClick ? "Click to view records" : (fill ? label : undefined)} onClick={onClick} style={{ cursor: onClick ? "pointer" : "default", flex: fill ? "1 1 0" : "1 1 auto", minWidth: fill ? 0 : undefined, height: 84, borderRadius: 5, background: "#fff", boxShadow: "inset 0 0 0 1.029px rgb(238,241,247), 0 4.115px 10.287px rgba(86,86,86,0.07)", display: "flex", alignItems: "center", gap: 10, padding: "0 16px 0 12px", boxSizing: "border-box" }}>
       <KpiIcon />
       <div style={{ minWidth: 0 }}>
         <div style={{ font: "400 16px/19px Roboto", color: "rgb(126,139,153)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</div>
@@ -279,9 +279,9 @@ function HBarChart({ data, xLabel, legend, labelW = 152, onBar }) {
 }
 
 // ── horizontal bar row ───────────────────────────────
-function BarRow({ label, value, max }) {
+function BarRow({ label, value, max, onClick }) {
   return (
-    <div style={{ marginBottom: 16 }}>
+    <div onClick={onClick} title={onClick ? "Click to view records" : undefined} style={{ marginBottom: 16, cursor: onClick ? "pointer" : "default" }}>
       <div style={{ font: "400 14px/18px Roboto", color: "#3A424A", marginBottom: 7 }}>{label} - {value}</div>
       <div style={{ height: 9, background: "#EEF1F7", borderRadius: 2, overflow: "hidden" }}>
         <div style={{ width: `${(value / max) * 100}%`, height: "100%", background: "#1677FF", borderRadius: 2 }} />
@@ -381,7 +381,7 @@ const CLAIMS_TABS = [
   { key: "pcr",   label: "PCR" },
   { key: "claim", label: "Claim" },
 ];
-const ELIG_SUBVIEWS = [["elig", "Eligibility"], ["eligAlert", "Alerts"], ["eligHO", "HO Intake"]];
+const ELIG_SUBVIEWS = [["elig", "Commercial Eligibility"], ["eligAlert", "Medicare Alerts"], ["eligHO", "HO Intake"]];
 function DashboardBand({ active, onTab, subtitle }) {
   const [eligOpen, setEligOpen] = useDash(false);
   const eligRef = React.useRef(null);
@@ -476,7 +476,7 @@ function dashRecords(rows) {
     payor: dashPayorGroup(r.payor), ptype: dashPtype(r.payor, r.payorSrc),
     alertList: r.alertList || [], atGroup: r.atGroup || "", atReason: r.atReason || "",
     alert: (r.alertList || []).length > 0,
-    agency: r.agency, branch: r.branch, payorSrc: r.payorSrc, gw: r.gw, at: r.at,
+    agency: r.agency, branch: r.branch, payorSrc: r.payorSrc, gw: r.gw, at: r.at, atKey: r.at,
     followUp: r.followUp || "",
   }));
 }
@@ -503,6 +503,10 @@ function computeDashMetrics(f, N) {
     bars: [["Inactive coverage", 54], ["Payor Mapping incorrect in EHR", 44], ["Additional Coverage Detected", 39], ["Patient outside of coverage area", 36], ["DOB Mismatch", 28]].map(([l, v]) => [l, Math.round(v * sc)]),
     ptype: DASH_PTYPE.map(v => [v, pctOf("ptype", v), DASH_PTYPE_COLOR[v]]).sort((a, b) => b[1] - a[1]),
     payor: DASH_PAYOR.map(v => [v, pctOf("payor", v), DASH_PAYOR_COLOR[v]]).sort((a, b) => b[1] - a[1]),
+    gwBars: (() => { const c = {}; f.forEach(r => { const k = r.gw || "Manual"; c[k] = (c[k] || 0) + 1; }); return Object.keys(c).map(k => ({ label: k, value: c[k], color: "#618EAA" })).sort((a, b) => b.value - a.value); })(),
+    branchBars: (() => { const c = {}; f.forEach(r => { const k = (r.agency || "—") + " · " + (r.branch || "—"); c[k] = (c[k] || 0) + 1; }); return Object.keys(c).map(k => ({ label: k, value: c[k], color: "#156082" })).sort((a, b) => b.value - a.value); })(),
+    psrc: (() => { const c = {}; f.forEach(r => { const k = r.payorSrc || "—"; c[k] = (c[k] || 0) + 1; }); return Object.keys(c).map(k => [k, f.length ? c[k] / f.length * 100 : 0, "#2E8FC7"]).sort((a, b) => b[1] - a[1]); })(),
+    atSegs: [["Completed", "thumb", "#61AA6B"], ["Needs Attention", "warning", "#F8C87C"], ["In Progress", "inprogress", "#91DCF7"]].map(([l, k, c]) => [l, f.filter(r => r.atKey === k).length, c]),
     needsReview: alertTotal + term + failed,
     aiPending: cnt("pending"), aiFollow: f.filter(r=>{ const extra=(window.__eligFollowUp||{})[r.id]; return (extra&&extra!=="-"&&extra!=="")||(r.followUp&&r.followUp!=="-"&&r.followUp!==""); }).length, alertTotal,
     alerts: alertRows.slice().sort((a, b) => b[1] - a[1]),
@@ -512,12 +516,57 @@ function computeDashMetrics(f, N) {
   };
 }
 
+function DistTable({ title, col, items, n, onRow }) {
+  const rows = items.map(([l, pct, c]) => ({ l, c, pct, cnt: Math.round(pct * n / 100) })).sort((a, b) => b.cnt - a.cnt);
+  const hd = { font: "500 13px/18px Roboto", color: "#3A424A", background: "#F4F8FC", padding: "10px 16px", borderBottom: "1px solid #E8E9EA" };
+  return (
+    <div style={{ border: "1px solid #E8E9EA", borderRadius: 8, background: "#fff", padding: "16px 20px 20px", minWidth: 0 }}>
+      <div style={{ font: "500 16px/20px Roboto", color: "#3A424A", marginBottom: 14 }}>{title}</div>
+      <div className="ws-scrollbody" style={{ maxHeight: 200, overflowY: "auto", border: "1px solid #E8E9EA" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 110px minmax(0,1.1fr)", position: "sticky", top: 0, zIndex: 1 }}>
+          <div style={hd}>{col}</div><div style={{ ...hd, textAlign: "center", borderLeft: "1px solid #E8E9EA" }}>Record Count</div><div style={{ ...hd, textAlign: "center", borderLeft: "1px solid #E8E9EA" }}>Record Count %</div>
+        </div>
+        {rows.map(r => (
+          <div key={r.l} onClick={onRow && r.cnt ? ()=>onRow(r.l) : undefined} title={onRow && r.cnt ? "Click to view records" : undefined} style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 110px minmax(0,1.1fr)", alignItems: "center", height: 41, borderBottom: "1px solid #F1F4F9", cursor: onRow && r.cnt ? "pointer" : "default" }}>
+            <div title={r.l} style={{ padding: "0 16px", font: "400 13px/18px Roboto", color: "#3A424A", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.l}</div>
+            <div style={{ textAlign: "center", font: "400 13px/18px Roboto", color: "#3A424A" }}>{r.cnt}</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "0 16px" }}>
+              <span style={{ flex: 1, height: 6, borderRadius: 3, background: "#EEF1F7", overflow: "hidden" }}><span style={{ display: "block", height: "100%", width: Math.round(r.pct) + "%", background: "#2E8FC7", borderRadius: 3 }} /></span>
+              <span style={{ width: 38, textAlign: "right", font: "400 12px/16px Roboto", color: "#6A717D" }}>{Math.round(r.pct)}%</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function DistStrip({ title, items, n }) {
+  return (
+    <div style={{ display: "flex", alignItems: "stretch", border: "1px solid #E8E9EA", borderRadius: 8, background: "#fff", overflow: "hidden" }}>
+      <div style={{ width: 92, flexShrink: 0, background: "#F8FAFC", borderRight: "1px solid #E8E9EA", display: "flex", alignItems: "center", padding: "0 12px", font: "500 13px/17px Roboto", color: "#1C2D42" }}>{title}</div>
+      <div style={{ flex: 1, minWidth: 0, display: "flex", gap: 16, padding: "14px 16px 12px", overflowX: "auto" }}>
+        {items.map(([l, pct, c]) => {
+          const cnt = Math.round(pct * n / 100);
+          return (
+            <div key={l} style={{ flex: "1 0 96px", minWidth: 96 }}>
+              <div style={{ height: 3, borderRadius: 2, background: c, marginBottom: 10 }} />
+              <div title={l} style={{ font: "400 13px/16px Roboto", color: "#3A424A", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{l}</div>
+              <div style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: "0 8px", marginTop: 6 }}>
+                <span style={{ font: "500 22px/26px Roboto", color: "#1C2D42" }}>{p2(cnt)}</span>
+                <span style={{ font: "400 12px/16px Roboto", color: "#6A717D" }}>{pct}%</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ── main dashboard ───────────────────────────────────────────
 function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralNav, onNotifNav, onEligSectionNav, eligFilters, authFilters, defaultTab }) {
   const [review, setReview] = useDash(false);
   const [activeTab, setActiveTab] = useDash(defaultTab || "elig");
-  const [modeOpen, setModeOpen] = useDash(false);
-  const [mode, setMode] = useDash("All Elig Requests");
   const [_eligInitDate, _setEligInitDate] = useDash(() => window.defaultDateRange([...new Set((window.ERV_ROWS||[]).map(r => r.eligInit))], 30));
   const initDate = (eligFilters && eligFilters.initDate !== undefined) ? eligFilters.initDate : _eligInitDate;
   const setInitDate = (eligFilters && eligFilters.setInitDate) || _setEligInitDate;
@@ -528,22 +577,11 @@ function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralN
     let rows = window.ERV_ROWS || [];
     if (fieldFilters.length) rows = rows.filter(r => fieldFilters.every(f => f.values.includes(r[f.field])));
     rows = rows.filter(r => window.dateInRange(r.eligInit, initDate));
-    if (mode === "All Non-Automated Requests") rows = rows.filter(r => r.mode !== "gear");
-    if (mode === "All Automated Requests")     rows = rows.filter(r => r.mode === "gear");
     return dashRecords(rows);
-  }, [fieldFilters, initDate, mode]);
+  }, [fieldFilters, initDate]);
   const m = computeDashMetrics(filteredRecords, (window.ERV_ROWS||[]).length);
-  const modeRef = React.useRef(null);
-  React.useEffect(() => {
-    if (!modeOpen) return;
-    const h = (e) => { if (modeRef.current && !modeRef.current.contains(e.target)) setModeOpen(false); };
-    document.addEventListener("mousedown", h);
-    return () => document.removeEventListener("mousedown", h);
-  }, [modeOpen]);
-  const MODES = ["All Elig Requests", "All Non-Automated Requests", "All Automated Requests"];
-
   const stats = [
-    ["All Patients", p2(m.kpi.all)], ["Pending Submission", p2(m.kpi.pending)], ["Active", p2(m.kpi.active)],
+    ["All Patients", p2(m.kpi.all)], ["Active", p2(m.kpi.active)],
     ["Inactive", p2(m.kpi.inactive)], ["Mixed", p2(m.kpi.mixed)], ["Exceptions", p2(m.kpi.exceptions)], ["Eligibility Alerts", p2(m.kpi.alerts)],
   ];
 
@@ -571,7 +609,7 @@ function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralN
         </div>
        ) :
        activeTab === "auth" ? <AuthDashboard onAuthNav={onAuthNav} authFilters={authFilters} /> : (
-      <div style={{ display: "flex", alignItems: "stretch" }}>
+      <div className="ws-scrollbody" style={{ display: "flex", alignItems: "stretch", height: "calc(100vh - 190px)", overflowY: "auto" }}>
         {/* ── left column (blue strap ends here) ── */}
         <div style={{ flex: "1 1 0", minWidth: 0 }}>
           <ARVFilterBarChips
@@ -583,36 +621,23 @@ function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralN
             onFieldFilters={setFieldFilters}
           />
           <div style={{ padding: "20px 32px 32px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, font: "500 18px/22px Roboto", color: "#0f172a", position: "relative" }} ref={modeRef}>
-            Coverage Summary -
-            <button type="button" onClick={() => setModeOpen(v => !v)} style={{ background: "transparent", border: "none", cursor: "pointer", font: "500 18px/22px Roboto", color: "#2563eb", display: "inline-flex", alignItems: "center", gap: 4, padding: 0 }}>
-              {mode}<span style={{ fontSize: 14 }}>▾</span>
-            </button>
-            {modeOpen && (
-              <div style={{ position: "absolute", top: "100%", left: 150, marginTop: 6, background: "#fff", border: "1px solid #e2e8f0", borderRadius: 8, boxShadow: "0 8px 24px rgba(15,23,42,.12)", padding: 6, minWidth: 250, zIndex: 20 }}>
-                {MODES.map(m => (
-                  <button key={m} type="button" onClick={() => { setMode(m); setModeOpen(false); }} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%", background: m === mode ? "#eff6ff" : "transparent", border: "none", borderRadius: 6, padding: "8px 10px", cursor: "pointer", font: `${m === mode ? 500 : 400} 13px/16px Roboto`, color: m === mode ? "#1d4ed8" : "#333", textAlign: "left" }}>
-                    {m}{m === mode && <span style={{ color: "#1d4ed8", fontSize: 11 }}>✓</span>}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          <div style={{ font: "500 18px/22px Roboto", color: "#0f172a" }}>Coverage Summary</div>
 
           <div style={{ display: "flex", flexDirection: "row", gap: 9, marginTop: 16 }}>
-            {stats.map(([l, v]) => <StatCard key={l} label={l} value={v} />)}
+            {stats.map(([l, v]) => <StatCard key={l} label={l} value={v} onClick={()=>onAlertNav&&onAlertNav({type:"status",status:({"All Patients":"all","Active":"active","Inactive":"inactive","Mixed":"mixed","Exceptions":"exception","Eligibility Alerts":"alerts"})[l]})} />)}
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "294px 294px", gap: 18, marginTop: 20 }}>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gridAutoRows: "294px", gap: 18, marginTop: 20 }}>
             <DashCard title="Eligibility Status Summary" style={{ height: 294 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 44 }}>
                 <div style={{ flex: "0 1 260px", minWidth: 0 }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 14, font: "500 15px/20px Roboto", color: "#0f172a", paddingBottom: 8 }}>
                     <span>Total Coverage Status</span><span>{m.cov.total}</span>
                   </div>
-                  <LegendRow color="#61AA6B" label="Active Coverage" value={m.cov.active} valueStyle={{ marginRight: 4 }} />
-                  <LegendRow color="#F87D7C" label="Inactive Coverage" value={m.cov.inactive} valueStyle={{ marginRight: 4 }} />
-                  <LegendRow color="#91DCF7" label="Mixed Coverage" value={p2(m.cov.mixed)} divider={false} valueStyle={{ marginRight: 4 }} />
+                  <LegendRow color="#61AA6B" label="Active Coverage" value={m.cov.active} valueStyle={{ marginRight: 4 }} onClick={()=>onAlertNav&&onAlertNav({type:"status",status:"active"})} />
+                  <LegendRow color="#F87D7C" label="Inactive Coverage" value={m.cov.inactive} valueStyle={{ marginRight: 4 }} onClick={()=>onAlertNav&&onAlertNav({type:"status",status:"inactive"})} />
+                  <LegendRow color="#91DCF7" label="Mixed Coverage" value={p2(m.cov.mixed)} divider={false} valueStyle={{ marginRight: 4 }} onClick={()=>onAlertNav&&onAlertNav({type:"status",status:"mixed"})} />
                 </div>
                 <Donut size={196} thickness={32}
                   segments={[{ value: m.cov.active, color: "#61AA6B" }, { value: m.cov.inactive, color: "#F87D7C" }, { value: Math.max(m.cov.mixed,0.001), color: "#91DCF7" }]}
@@ -623,31 +648,26 @@ function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralN
             <DashCard title="Eligibility Alert Summary" right={<SortByBtn />} style={{ height: 294 }}
               bodyClass="hide-sb" bodyStyle={{ justifyContent: "flex-start", overflowY: "auto", paddingTop: 4 }}>
               <div>
-                {m.alerts.map(([l,v]) => <BarRow key={l} label={l} value={v} max={10} />)}
+                {m.alerts.map(([l,v]) => <BarRow key={l} label={l} value={v} max={10} onClick={()=>onAlertNav&&onAlertNav({type:"alert",label:l})} />)}
               </div>
             </DashCard>
 
-            <DashCard title="Payor Type Distribution" info style={{ height: 294 }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 44 }}>
-                <Donut size={196} thickness={32}
-                  segments={m.ptype.map(x => ({ value: x[1] || 0.001, color: x[2] }))}
-                  centerTop={m.n} centerBottom="PATIENTS" centerTopSize={18} centerTopWeight={600} centerTopY="47%" centerBottomSize={10} centerBottomWeight={500} centerBottomY="61%" />
-                <div style={{ flex: "0 1 260px", minWidth: 0 }}>
-                  {m.ptype.map((x, i) => <LegendRow key={x[0]} color={x[2]} label={x[0]} value={x[1] + "%"} divider={i < m.ptype.length - 1} />)}
-                </div>
-              </div>
+            <DashCard title="Gateway Distribution" style={{ height: 294 }}>
+              <HBarChart data={m.gwBars} xLabel="No. of Patients" labelW={110} onBar={(b)=>onAlertNav&&onAlertNav({type:"field",field:"gw",value:b.label==="Manual"?"":b.label,label:"Gateway: "+b.label})} />
             </DashCard>
 
-            <DashCard title="Payor Distribution" info style={{ height: 294 }}>
+            <DashCard title="Automation Status Summary" style={{ height: 294 }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 44 }}>
-                <Donut size={196} thickness={32}
-                  segments={m.payor.map(x => ({ value: x[1] || 0.001, color: x[2] }))}
-                  centerTop={m.n} centerBottom="PATIENTS" centerTopSize={18} centerTopWeight={600} centerTopY="47%" centerBottomSize={10} centerBottomWeight={500} centerBottomY="61%" />
                 <div style={{ flex: "0 1 260px", minWidth: 0 }}>
-                  {m.payor.map((x, i) => <LegendRow key={x[0]} color={x[2]} label={x[0]} value={x[1] + "%"} divider={i < m.payor.length - 1} />)}
+                  {m.atSegs.map((x, i) => <LegendRow key={x[0]} color={x[2]} label={x[0]} value={p2(x[1])} divider={i < m.atSegs.length - 1} valueStyle={{ marginRight: 4 }} onClick={()=>onAlertNav&&onAlertNav({type:"atStatus",at:({"Completed":"completed","Needs Attention":"warning","In Progress":"inprogress"})[x[0]]})} />)}
                 </div>
+                <Donut size={196} thickness={32} segments={m.atSegs.map(x => ({ value: x[1] || 0.001, color: x[2] }))} centerTop="Total" centerBottom={m.n} />
               </div>
             </DashCard>
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0,1fr))", gap: 16, marginTop: 18 }}>
+            <DistTable title="Payor Type Distribution" col="Payor Type" items={m.ptype} n={m.n} onRow={(v)=>onAlertNav&&onAlertNav({type:"payorType",value:v})} />
+            <DistTable title="Payor Source Distribution" col="Payor Source" items={m.psrc} n={m.n} onRow={(v)=>onAlertNav&&onAlertNav({type:"field",field:"payorSrc",value:v,label:"Payor Source: "+v})} />
           </div>
           </div>
         </div>
@@ -664,8 +684,7 @@ function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralN
             <span style={{ marginLeft: "auto", font: "400 15px/20px Roboto", color: "#6A717D" }}><span style={{ color: "#CF1322" }}>{m.needsReview} Items</span> Needs Review</span>
           </div>
 
-          <BigActionRow label="Eligibility - Pending Submission" count={p2(m.aiPending)} onClick={()=>onAlertNav&&onAlertNav({type:"status",status:"pending"})} />
-          <BigActionRow label="Eligibility - Due For Follow Up" count={p2(m.aiFollow)} onClick={()=>onAlertNav&&onAlertNav({type:"followup"})} />
+          <BigActionRow label="Eligibility - Exceptions" count={p2(m.kpi.exceptions)} onClick={()=>onAlertNav&&onAlertNav({review:true,type:"status",status:"exception"})} />
 
           <div style={{ display: "flex", alignItems: "center", marginTop: 20, marginBottom: 12 }}>
             <span style={{ font: "500 18px/22px Roboto", color: "#3A424A" }}>Eligibility Alert - Action Items</span>
@@ -673,7 +692,7 @@ function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralN
             <span style={{ marginLeft: "auto" }}><SortByBtn /></span>
           </div>
           <div className="ws-scrollbody" style={{ border: "1px solid #F1E4E4", borderRadius: 9, background: "#fff", overflow: "hidden auto", maxHeight: 392, boxShadow: "0 1px 3px rgba(86,86,86,.06)" }}>
-            {m.alerts.map(([l,v],i) => <AlertRow key={l} label={l} count={p2(v)} alt={i%2===1} onClick={()=>onAlertNav&&onAlertNav({type:"alert",label:l})} />)}
+            {m.alerts.map(([l,v],i) => <AlertRow key={l} label={l} count={p2(v)} alt={i%2===1} onClick={()=>onAlertNav&&onAlertNav({review:true,type:"alert",label:l})} />)}
           </div>
 
           <div style={{ display: "flex", alignItems: "center", marginTop: 28, marginBottom: 12 }}>
@@ -682,11 +701,11 @@ function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralN
             <span style={{ marginLeft: "auto" }}><SortByBtn /></span>
           </div>
           <div style={{ border: "1px solid #F1E4E4", borderRadius: 9, background: "#fff", overflow: "hidden", boxShadow: "0 1px 3px rgba(86,86,86,.06)" }}>
-            <AutomationGroup title="Terminated" sub="Business Exceptions" count={p2(m.autoTerminated)} defaultOpen onNav={()=>onAlertNav&&onAlertNav({type:"at",group:"terminated"})}>
-              <CollapsibleReasons reasons={m.termReasons} initial={2} onReason={(r)=>onAlertNav&&onAlertNav({type:"atReason",reason:r})} />
+            <AutomationGroup title="Terminated" sub="Business Exceptions" count={p2(m.autoTerminated)} defaultOpen onNav={()=>onAlertNav&&onAlertNav({review:true,type:"at",group:"terminated"})}>
+              <CollapsibleReasons reasons={m.termReasons} initial={2} onReason={(r)=>onAlertNav&&onAlertNav({review:true,type:"atReason",reason:r})} />
             </AutomationGroup>
-            <AutomationGroup title="Failed" sub="Technical Exception" count={p2(m.autoFailed)} defaultOpen onNav={()=>onAlertNav&&onAlertNav({type:"at",group:"failed"})}>
-              {m.failedReasons.map(([r,c]) => <AutomationItem key={r} label={r} count={p2(c)} onClick={()=>onAlertNav&&onAlertNav({type:"atReason",reason:r})} />)}
+            <AutomationGroup title="Failed" sub="Technical Exception" count={p2(m.autoFailed)} defaultOpen onNav={()=>onAlertNav&&onAlertNav({review:true,type:"at",group:"failed"})}>
+              {m.failedReasons.map(([r,c]) => <AutomationItem key={r} label={r} count={p2(c)} onClick={()=>onAlertNav&&onAlertNav({review:true,type:"atReason",reason:r})} />)}
             </AutomationGroup>
           </div>
           </div>
@@ -1991,7 +2010,7 @@ function ReferralDashboard({ onNav }) {
             <DashCard title="Referral Volume Trend" info right={<PickerBtn options={[["day","By Day"],["week","By Week"]]} value={trendGrain} onChange={setTrendGrain} />} style={{ height: 294, flex: "none" }} bodyStyle={{ paddingTop: 10 }}>
               <SimpleLineChart data={trend.data} max={trend.max} step={trend.max / 4} yLabel="No. Of Referrals" color="#7C6BD6" onPoint={d => go("Referral Date: " + d.label, d.rs)} />
             </DashCard>
-            <DashCard title="Validation Outcomes → User Decision Outcomes" info="Level 1: Outcomes determined by Rules Engine validations. Level 2: User Decision to final decision rendered by Referral Hub." style={{ height: "auto", flex: "none" }} bodyStyle={{ paddingTop: 2 }}>
+            <DashCard title="Validation & User Decision Breakdown Summary" info="Level 1: Outcomes determined by Rules Engine validations. Level 2: User Decision to final decision rendered by Referral Hub." style={{ height: "auto", flex: "none" }} bodyStyle={{ paddingTop: 2 }}>
               <LinkedTiers />
             </DashCard>
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gridAutoRows: "294px", gap: 18 }}>
@@ -2707,3 +2726,5 @@ function EligSectionDashboard({ section, onNav }) {
 }
 
 Object.assign(window, { DashboardView, AssessmentDashboard, EligSectionDashboard });
+
+Object.assign(window, { dashPtype, dashPayorGroup });

@@ -42,14 +42,14 @@ function DocIcon({ size=18, faded=false }) {
 
 // ── Mock data ─────────────────────────────────────────────────
 const ERV_ROWS = [
-  { id:"r1",  name:"Marvin Mckinney",   mrn:"B6100062245601", agency:"Agency 2", branch:"ABC", memId:"11521357", payorSrc:"Aetna Medi…",     payor:"Aetna",          soc:"01/21/25", eligInit:"04/15/25", mode:"gear",   gw:"Availity", chk:"04/15/25", at:"thumb",     alerts:2, cov:"active",   docs:true,  action:"view",  followUp:""        },
+  { id:"r1",  name:"Marvin Mckinney",   mrn:"B6100062245601", agency:"Agency 2", branch:"ABC", memId:"11521357", payorSrc:"Aetna Comm & WC Auth", payorType:"Commercial Insurance", stage:"Obtain Payor Source Verification",     payor:"Aetna",          soc:"01/21/25", eligInit:"04/15/25", mode:"gear",   gw:"Availity", chk:"04/15/25", at:"thumb",     alerts:2, cov:"active",   docs:true,  action:"view",  followUp:""        },
   { id:"r2",  name:"Esther Howard",     mrn:"B6789012345678", agency:"Agency 1", branch:"ABC", memId:"11521357", payorSrc:"Star + Plus",     payor:"Texas Medicaid", soc:"01/07/25", eligInit:"04/16/25", mode:"person", gw:"",         chk:"04/16/25", at:"none",      alerts:0, cov:"pending",  docs:false, action:"edit",  followUp:"07/09/26" },
   { id:"r3",  name:"Cameron William…",  mrn:"B6100054445634", agency:"Agency 1", branch:"ABC", memId:"42512413", payorSrc:"HumanaCh…",       payor:"Humana",         soc:"01/05/25", eligInit:"04/19/25", mode:"gear",   gw:"Availity", chk:"04/19/25", at:"hourglass", alerts:0, cov:"active",   docs:false, action:"view",  followUp:""        },
   { id:"r4",  name:"Leslie Alexander",  mrn:"B6789012345697", agency:"Agency 1", branch:"ABC", memId:"69420061", payorSrc:"Medicare -…",     payor:"Medicare",       soc:"12/30/25", eligInit:"04/22/25", mode:"gear",   gw:"Inovalon", chk:"04/22/25", at:"thumb",     alerts:2, cov:"active",   docs:true,  action:"view",  followUp:""        },
   { id:"r5",  name:"Robert Fox",        mrn:"V6789012345686", agency:"Agency 1", branch:"ABC", memId:"97014890", payorSrc:"UHC Compl…",      payor:"UHC",            soc:"01/05/25", eligInit:"04/18/25", mode:"gear",   gw:"UHC",      chk:"04/18/25", at:"warning",   alerts:0, cov:"active",   docs:true,  action:"view",  followUp:""        },
   { id:"r6",  name:"Jenny Wilson",      mrn:"B6789012345711", agency:"Agency 1", branch:"ABC", memId:"97014890", payorSrc:"Humana G…",       payor:"Humana",         soc:"01/04/25", eligInit:"04/24/25", mode:"gear",   gw:"Availity", chk:"04/24/25", at:"thumb",     alerts:0, cov:"inactive", docs:true,  action:"view",  followUp:""        },
   { id:"r7",  name:"Jacob Jones",       mrn:"B6789012345716", agency:"Agency 1", branch:"ABC", memId:"55493027", payorSrc:"Aetna Gold…",     payor:"Aetna",          soc:"12/30/25", eligInit:"04/21/25", mode:"gear",   gw:"Waystar",  chk:"04/21/25", at:"warning",   alerts:0, cov:"mixed",    docs:false, action:"view",  followUp:""        },
-  { id:"r8",  hasIntakeDetail:true, intakeDetail:{dob:"07/14/1949",reqEvalDate:"04/23/25",admitBenefitPeriod:1,numDischarges:1,f2fRequired:"No",eobType:"New"}, name:"Guy Hawkins",       mrn:"L700093345918",  agency:"Agency 1", branch:"ABC", memId:"55493027", payorSrc:"UHC Compl…",      payor:"UHC",            soc:"12/30/25", eligInit:"04/23/25", mode:"gear",   gw:"UHC",      chk:"04/23/25", at:"thumb",     alerts:0, cov:"active",   docs:true,  action:"view",  followUp:""        },
+  { id:"r8",  hasIntakeDetail:false, intakeDetail:{dob:"07/14/1949",reqEvalDate:"04/23/25",admitBenefitPeriod:1,numDischarges:1,f2fRequired:"No",eobType:"New"}, name:"Guy Hawkins",       mrn:"L700093345918",  agency:"Agency 1", branch:"ABC", memId:"55493027", payorSrc:"UHC Compl…",      payor:"UHC",            soc:"12/30/25", eligInit:"04/23/25", mode:"gear",   gw:"UHC",      chk:"04/23/25", at:"thumb",     alerts:0, cov:"active",   docs:true,  action:"view",  followUp:""        },
   { id:"r9",  name:"Telo Hetry",        mrn:"J700093345753",  agency:"Agency 1", branch:"ABC", memId:"16628235", payorSrc:"Aetna Gold…",     payor:"Aetna",          soc:"12/30/25", eligInit:"04/20/25", mode:"gear",   gw:"Waystar",  chk:"04/20/25", at:"thumb",     alerts:0, cov:"exception",docs:false, action:"view",  followUp:""        },
   { id:"r10", name:"Utar Ganthir",      mrn:"K700093345989",  agency:"Agency 1", branch:"ABC", memId:"",         payorSrc:"Aetna Gold…",     payor:"Aetna",          soc:"01/01/25", eligInit:"04/17/25", mode:"gear",   gw:"Waystar",  chk:"04/17/25", at:"thumb",     alerts:0, cov:"active",   docs:false, action:"view",  followUp:""        },
   { id:"r11", hasIntakeDetail:true, intakeDetail:{dob:"09/02/1955",reqEvalDate:"04/25/25",admitBenefitPeriod:2,numDischarges:0,f2fRequired:"Yes",eobType:"Recert"}, name:"Kristin Watson",    mrn:"B6789012345801", agency:"Agency 1", branch:"ABC", memId:"20481123", payorSrc:"HumanaCh…",       payor:"Humana",         soc:"01/05/25", eligInit:"04/25/25", mode:"gear",   gw:"Availity", chk:"04/25/25", at:"warning",   alerts:0, cov:"active",   docs:false, action:"view",  followUp:""        },
@@ -278,7 +278,6 @@ const ERV_SECTIONS = [
   { id:"batch",  label:"Batch Eligibility" },
 ];
 const ERV_TAB_SECTIONS = [
-  { id:"pre",     label:"Eligibility Pre-Verification" },
   { id:"ntm",     label:"Eligibility Verification" },
   { id:"hospice", label:"HO Intake" },
   { id:"batch",   label:"Batch Eligibility Requests" },
@@ -358,8 +357,8 @@ const ERV_SECTION_COLS = {
 
 const ERV_SEC_AT       = ["thumb","warning","inprogress"];
 const ERV_SEC_PAYORTYPE= ["Medicare","Medicaid","Commercial","Managed Care"];
-const ERV_SEC_EHRSTAGE = ["Obtain payor source verification","Review eligibility alert"];
-const ERV_SEC_HOSPSTAGE= ["Obtain payor source verification","Review eligibility alert"];
+const ERV_SEC_EHRSTAGE = ["Obtain Payor Source Verification","Review Eligibility Alert"];
+const ERV_SEC_HOSPSTAGE= ["Obtain Payor Source Verification","Review Eligibility Alert"];
 const ERV_SEC_EOB      = ["New","Discharge"];
 const ERV_SEC_BP       = ["1","2","3","4"];
 const ERV_SEC_BATCHBY  = ["J. Mathews","R. Alvarez","S. Okafor","D. Chen"];
@@ -386,7 +385,7 @@ function ervSectionRows(section) {
     if (section === "alert") return { ...common,
       serviceLine: r.serviceLine || "Skilled Nursing",
       payorSrc: r.payorSrc || "NGS PDGM",
-      payorType: ERV_SEC_PAYORTYPE[i % ERV_SEC_PAYORTYPE.length],
+      payorType: r.payorType || ERV_SEC_PAYORTYPE[i % ERV_SEC_PAYORTYPE.length],
       wfVerified: i % 4 === 2 ? "No" : "Yes",
       ehrStage: ERV_SEC_EHRSTAGE[i % ERV_SEC_EHRSTAGE.length],
       taskArrived: (r.eligInit || "04/18/26") + "  " + String(8 + (i % 9)).padStart(2,"0") + ":" + String((i * 7) % 60).padStart(2,"0") + " AM",
@@ -557,12 +556,10 @@ function ERVSectionAlertDrawer({ row, onClose }) {
 
 // EHR Sync hover tooltip (Alert Adjudication) — anchored under the cell.
 function ERVEhrTooltip({ tip, section }) {
-  const row = tip.row, yn = (b) => b ? "Yes" : "No";
-  const rows = [["Stage Complete", yn(row.ehrSync)], ["Coordination Notes", yn(row.ehrSync)]];
-  if (section === "alert") rows.push(["UB Remarks", yn(row.ehrSync)]);
-  else rows.push(["Upload Attachments", yn(row.ehrSync && row.alerts === 0)]);
+  const row = tip.row, yn = (b) => b ? "Success" : "—";
+  const rows = [["Stage Coordination Notes", yn(row.ehrSync)], ["Upload Attachments", yn(row.ehrSync && !(row.alerts > 0))], ["Stage Completion", yn(row.ehrSync)]];
   const W = 240, left = Math.max(8, Math.min(tip.x - W/2, window.innerWidth - W - 8));
-  return (
+  return ReactDOM.createPortal(
     <div role="tooltip" style={{position:"fixed",top:tip.y+8,left,width:W,zIndex:1000,background:"#fff",border:"1px solid #e2e8f0",borderRadius:6,boxShadow:"0 6px 18px rgba(15,23,42,0.14)",padding:"10px 12px",pointerEvents:"none"}}>
       <span style={{position:"absolute",top:-5,left:tip.x-left-5,width:10,height:10,background:"#fff",borderLeft:"1px solid #e2e8f0",borderTop:"1px solid #e2e8f0",transform:"rotate(45deg)"}}></span>
       <div style={{font:"500 12px/16px Roboto",color:"#0f172a",marginBottom:8}}>EHR Sync</div>
@@ -570,11 +567,11 @@ function ERVEhrTooltip({ tip, section }) {
         {rows.map(([l,v])=>(
           <div key={l} style={{display:"flex",justifyContent:"space-between",gap:12,font:"400 12px/16px Roboto",color:"#475569"}}>
             <span>{l}</span>
-            <span style={{fontWeight:500,color:v==="Yes"?"#16a34a":"#dc2626"}}>{v}</span>
+            <span style={{fontWeight:500,color:v==="Success"?"#16a34a":"#94a3b8"}}>{v}</span>
           </div>
         ))}
       </div>
-    </div>
+    </div>, document.body
   );
 }
 
@@ -584,13 +581,12 @@ function ERVSectionEhrModal({ row, section, onClose }) {
   useERVE(()=>{ const h=(e)=>{ if(e.key==="Escape") onClose(); }; document.addEventListener("keydown",h); return ()=>document.removeEventListener("keydown",h); },[onClose]);
   if (!row) return null;
   const isAlert = section === "alert";
-  const yn = (b) => b ? "Yes" : "No";
+  const yn = (b) => b ? "Success" : "—";
   const rows = [
-    ["Stage Complete",     yn(row.ehrSync)],
-    ["Coordination Notes", yn(row.ehrSync)],
+    ["Stage Coordination Notes", yn(row.ehrSync)],
+    ["Upload Attachments",       yn(row.ehrSync && !(row.alerts > 0))],
+    ["Stage Completion",         yn(row.ehrSync)],
   ];
-  if (!isAlert) rows.push(["Upload Attachments", yn(row.ehrSync && row.alerts === 0)]);
-  if (isAlert)  rows.push(["UB Remarks", yn(row.ehrSync)]);
   return (
     <div style={{position:"fixed",inset:0,zIndex:80,display:"flex",alignItems:"center",justifyContent:"center"}}>
       <div onClick={onClose} style={{position:"absolute",inset:0,background:"rgba(15,23,42,0.35)"}}></div>
@@ -608,7 +604,7 @@ function ERVSectionEhrModal({ row, section, onClose }) {
               <div key={label} style={{display:"grid",gridTemplateColumns:"190px 1fr",alignItems:"center",minHeight:48,borderTop:i===0?"none":"1px solid #e2e8f0",background:i%2?"#fbfcfe":"#fff"}}>
                 <div style={{font:"500 12px/17px Roboto",color:"#0f172a",padding:"10px 14px",background:"#f8fafc",alignSelf:"stretch",display:"flex",alignItems:"center"}}>{label}</div>
                 <div style={{font:"400 12px/17px Roboto",color:"#475569",padding:"10px 14px"}}>
-                  <span style={{font:"500 12px/17px Roboto",color:val==="Yes"?"#16a34a":"#dc2626"}}>{val}</span>
+                  <span style={{font:"500 12px/17px Roboto",color:val==="Success"?"#16a34a":"#94a3b8"}}>{val}</span>
                 </div>
               </div>
             ))}
@@ -1021,7 +1017,7 @@ function ERVTitleCluster({ activeStatus, onClearStatus, modeFilter, onModeFilter
 }
 
 // ── Eligibility Status summary strip (7 counters) ─────────────
-function ERVStatusStrip({ counts, activeStatus, onPick, hchb }) {
+function ERVStatusStrip({ counts, activeStatus, onPick, hchb, reviewMode }) {
   const byChip = counts.byChip;
   const chipDefs = ERV_STATUS.filter(s => s.id !== "pending");
   return (
@@ -1034,6 +1030,7 @@ function ERVStatusStrip({ counts, activeStatus, onPick, hchb }) {
         {chipDefs.map((s) => {
           const active = activeStatus === s.id;
           const dim = activeStatus && !active;
+          const faded = !!reviewMode && s.id !== "exception";
           return (
             <div
               key={s.id}
@@ -1043,7 +1040,7 @@ function ERVStatusStrip({ counts, activeStatus, onPick, hchb }) {
                 flex:"0 0 auto",
                 padding:"10px 12px 12px",
                 cursor:"pointer",
-                opacity: (dim && s.id !== "all") ? 0.35 : 1,
+                opacity: faded ? 0.45 : (dim && s.id !== "all") ? 0.35 : 1,
                 transition:"opacity .12s, background .12s",
                 background: active ? "#f8fafc" : "transparent",
                 position:"relative",
@@ -1060,18 +1057,9 @@ function ERVStatusStrip({ counts, activeStatus, onPick, hchb }) {
                   {s.icon === "person" && <img src={(window.__resources&&window.__resources.mdiUser)||"icons/mdi-user.png"} alt="" style={{width:14,height:14,objectFit:"contain",flexShrink:0}} />}
                   <span style={{overflow:"hidden",textOverflow:"ellipsis"}}>{s.label}</span>
                 </div>
-                <div style={{font:"600 18px/22px Roboto",color:(dim&&s.id==="all")?"#b0b0b0":"#0f172a",marginTop:4}}>{byChip[s.id]}</div>
+                <div style={{font:"600 18px/22px Roboto",color:faded?"#d3d8df":(dim&&s.id==="all")?"#b0b0b0":"#0f172a",fontWeight:faded?400:600,marginTop:4}}>{byChip[s.id]}</div>
+                {activeStatus && s.id === "all" && <button type="button" onClick={(e)=>{ e.stopPropagation(); onPick(null); }} style={{marginTop:4,background:"transparent",border:"none",padding:0,cursor:"pointer",color:"#2563eb",font:"500 12px/16px Roboto",display:"inline-flex",alignItems:"center",gap:4}}><span style={{fontSize:11}}>↻</span>Reset</button>}
               </div>
-              {activeStatus && s.id === "all" && (
-                <button
-                  type="button"
-                  onClick={(e)=>{ e.stopPropagation(); onPick(null); }}
-                  style={{marginTop:4,background:"transparent",border:"none",padding:0,cursor:"pointer",color:"#2563eb",font:"500 12px/16px Roboto",display:"inline-flex",alignItems:"center",gap:4,opacity:1}}
-                >
-                  <span style={{fontSize:11,lineHeight:1}}>↻</span>
-                  Reset
-                </button>
-              )}
             </div>
           );
         })}
@@ -1086,7 +1074,7 @@ const ERV_AT = [
   { id:"warning",    label:"Needs Attention", get icon(){ return (window.__resources&&window.__resources.atNeedsAttention)||"icons/at-needs-attention.png"; }, key:"needsAttn", caret:true, num:"#d97706" },
   { id:"inprogress", label:"In Progress",     get icon(){ return (window.__resources&&window.__resources.atInProgress)||"icons/at-in-progress.png"; },     key:"inProgress" },
 ];
-function ERVAutomationStatus({ counts, atFilter, onFilter, statusActive, atReasonFilter, onApply, naFilteredCount }) {
+function ERVAutomationStatus({ counts, atFilter, onFilter, statusActive, atReasonFilter, onApply, naFilteredCount, reviewMode }) {
   const at = counts.at;
   const [openMenu, setOpenMenu] = useERV(false);
   const rootRef = useERVR(null);
@@ -1100,11 +1088,12 @@ function ERVAutomationStatus({ counts, atFilter, onFilter, statusActive, atReaso
       {ERV_AT.map((s,i)=>{
         const active = atFilter===s.id;
         const dim = atFilter && !active;
+        const faded = !!reviewMode && s.id !== "warning";
         return (
           <React.Fragment key={s.id}>
             {i>0 && <span style={{width:1,height:18,background:"#e2e8f0",margin:"0 12px"}}></span>}
             <button type="button" onClick={()=>onFilter(active?null:s.id)} title={`Filter: ${s.label}`}
-              style={{background:"transparent",border:"none",cursor:"pointer",display:"inline-flex",alignItems:"center",gap:8,padding:"2px 6px",borderRadius:4,opacity:dim?0.4:1,transition:"opacity .12s",position:"relative"}}>
+              style={{background:"transparent",border:"none",cursor:"pointer",display:"inline-flex",alignItems:"center",gap:8,padding:"2px 6px",borderRadius:4,opacity:faded?0.45:dim?0.4:1,transition:"opacity .12s",position:"relative"}}>
               <img src={s.icon} alt="" style={{width:18,height:18,objectFit:"contain"}} />
               <span style={{color:"#0f172a",fontSize:14}}>{s.label}</span>
               {s.id==="warning" && reasonActive
@@ -1112,7 +1101,7 @@ function ERVAutomationStatus({ counts, atFilter, onFilter, statusActive, atReaso
                     <img src="icons/filter.svg" alt="" style={{width:16,height:16,objectFit:"contain"}} />
                     <span style={{fontWeight:600,color:"#5c5c5c",fontSize:15}}>{pad2(naFilteredCount||0)}</span>
                   </span>
-                : <span style={{fontWeight:600,color:s.num||"#0f172a"}}>{at[s.key]}</span>}
+                : <span style={{fontWeight:faded?400:600,color:faded?"#d3d8df":(s.num||"#0f172a")}}>{at[s.key]}</span>}
               {s.caret && (
                 <span style={{position:"relative",display:"inline-flex"}}>
                   <span title="Sub-status breakdown" onClick={(e)=>{ e.stopPropagation(); setOpenMenu(o=>!o); }}
@@ -1182,7 +1171,7 @@ const ERV_COLS = [
   { key:"reviewed", label:"Reviewed?",   grid:"78px",                  sortable:false, align:"center" },
   // HCHB-only fields
   { key:"txnType",   label:"Transaction Type", grid:"minmax(110px, 1.1fr)", sortable:true },
-  { key:"stage",     label:"Stage",            grid:"minmax(140px, 1.4fr)", sortable:true },
+  { key:"stage",     label:"HCHB Stage",       grid:"minmax(140px, 1.4fr)", sortable:true },
   { key:"episodeId", label:"Episode ID",       grid:"minmax(100px, 1fr)",   sortable:true },
   { key:"serviceLine",label:"Service Line",    grid:"minmax(100px, 1fr)",   sortable:true },
   { key:"ehrSync",   label:"EHR Sync",         grid:"72px",                 sortable:false, align:"center" },
@@ -1218,7 +1207,7 @@ const ervFrozenStyle = (key, hchb, bg) => {
 const ervTotalWidth = (hchb) => (hchb ? ERV_ORDER_HCHB : ERV_ORDER_WELLSKY).reduce((a,k)=>a + (ERV_HCHB_W[k]||100), 22);
 // Column order per demo version — WellSky and HCHB carry different field sets.
 const ERV_ORDER_WELLSKY = ["name","mrn","branch","agency","episodeId","payorSrc","serviceLine","memId","txnType","stage","chk","gw","eligInit","alerts","at","cov","action","docs","reviewed"];
-const ERV_ORDER_HCHB    = ["name","mrn","branch","agency","episodeId","payorSrc","serviceLine","memId","txnType","stage","gw","eligInit","alerts","at","ehrSync","cov","action","docs","reviewed"];
+const ERV_ORDER_HCHB    = ["name","mrn","agency","branch","episodeId","payorSrc","serviceLine","memId","txnType","stage","gw","eligInit","alerts","at","ehrSync","cov","action","docs","reviewed"];
 // HCHB demo version drops the pending-submission flow and the Mode column.
 const ervIsHCHB = () => typeof window !== "undefined" && window.__demoVersion === "hchb";
 const ervVisibleCols = (hchb) => (hchb ? ERV_ORDER_HCHB : ERV_ORDER_WELLSKY).map(k => ERV_COL_MAP[k]).filter(Boolean);
@@ -1245,6 +1234,11 @@ function SortArrows({ active, dir }) {
 }
 
 function ERVTableHeader({ sortKey, sortDir, onSort, hchb }) {
+  const br = window.useBRStore ? window.useBRStore() : null;
+  const bulk = !!br && br.active === "elig";
+  const vis = bulk ? (br.visible || []) : [];
+  const allOn = vis.length > 0 && vis.every(id => br.sel[id]);
+  const toggleAll = () => { const n2 = {...br.sel}; vis.forEach(id => { n2[id] = !allOn; }); br.sel = n2; br.emit(); };
   return (
     <div style={{display:"grid",gridTemplateColumns:ervGridFor(hchb),alignItems:"center",background:"#f8fafc",borderBottom:"1px solid #e2e8f0",height:40,padding:"0 0 0 12px",gap:0}}>
       {ervVisibleCols(hchb).map(c => (
@@ -1266,8 +1260,9 @@ function ERVTableHeader({ sortKey, sortDir, onSort, hchb }) {
           }}
           onClick={c.sortable ? ()=>onSort(c.key) : undefined}
         >
+          {bulk && c.key === "name" && <span onClick={e=>e.stopPropagation()} style={{display:"inline-flex",marginRight:16}}><window.BRBox on={allOn} locked={!vis.length} onClick={toggleAll} title="Select all" /></span>}
           {c.sortable && <SortArrows active={sortKey === c.key} dir={sortDir} />}
-          {c.label}
+          {bulk && c.key === "reviewed" ? "" : c.label}
           {c.info && <InfoCircle />}
         </div>
       ))}
@@ -1276,6 +1271,7 @@ function ERVTableHeader({ sortKey, sortDir, onSort, hchb }) {
 }
 
 function ERVTableRow({ row, onPatient, onManage, reviewed, onReviewed, onFollowUp, accent="#2563eb", expanded, onToggle, hchb, onViewBatch }) {
+  const [ehrOpen, setEhrOpen] = useERV(false);
   const cellBase = (align) => ({
     font:"500 12px/16px Roboto",
     color:"#333333",
@@ -1293,6 +1289,7 @@ function ERVTableRow({ row, onPatient, onManage, reviewed, onReviewed, onFollowU
   const cells = {
     name: (
       <div style={cellBase()}>
+        {window.BRNameBox && <window.BRNameBox scope="elig" id={row.id} reviewed={!!reviewed} />}
         <a href="#" onClick={(ev)=>{ev.preventDefault(); ev.stopPropagation(); onPatient&&onPatient(row);}} style={{color:accent,font:"500 13px/16px Roboto",textDecoration:"none",overflow:"hidden",textOverflow:"ellipsis"}}>{row.name}</a>
       </div>
     ),
@@ -1310,7 +1307,8 @@ function ERVTableRow({ row, onPatient, onManage, reviewed, onReviewed, onFollowU
     serviceLine: <div style={cellBase()}>{row.serviceLine || dash}</div>,
     hierarchy: <div style={cellBase()}>{row.hierarchy || dash}</div>,
     ehrSync: (
-      <div style={cellBase("center")} title={row.ehrSync ? "Synced to EHR" : "Not synced"}>
+      <div style={{...cellBase("center"),cursor:"pointer"}} onMouseEnter={(e)=>{ const b=e.currentTarget.getBoundingClientRect(); setEhrOpen({x:b.left+b.width/2,y:b.bottom}); }} onMouseLeave={()=>setEhrOpen(false)}>
+        {ehrOpen && <ERVEhrTooltip tip={{row,x:ehrOpen.x,y:ehrOpen.y}} section="main" />}
         {row.ehrSync
           ? <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><polyline points="4 12 9 18 20 6"/></svg>
           : <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" strokeWidth="3" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>}
@@ -1362,10 +1360,10 @@ function ERVTableRow({ row, onPatient, onManage, reviewed, onReviewed, onFollowU
             : <a href="#" onClick={(ev)=>{ev.preventDefault(); onPatient&&onPatient(row);}} style={{color:accent,font:"500 12px/16px Roboto",textDecoration:"none"}}>View Details</a>}
       </div>
     ),
-    docs: <div style={cellBase("center")}>{row.docs ? <DocIcon size={18} /> : <DocIcon size={18} faded={true} />}</div>,
+    docs: <div style={{...cellBase("center"),cursor:"pointer"}} title="View attachments" onClick={(ev)=>{ev.stopPropagation(); window.__openDocs && window.__openDocs(row,false);}}>{row.docs ? <DocIcon size={18} /> : <DocIcon size={18} faded={true} />}</div>,
     reviewed: (
       <div style={cellBase("center")} onClick={stop}>
-        <window.BRCell scope="elig" id={row.id} reviewed={!!reviewed}><span
+        <window.BRCell scope="elig" id={row.id} reviewed={!!reviewed} blank><span
           role="checkbox"
           aria-checked={!!reviewed}
           tabIndex={0}
@@ -1883,7 +1881,7 @@ function EligEntryDrawer({ row, patient, onClose, onSave, initialEntry, onNoteAd
   const memId       = r.memId|| p.memberId || "";
   const payorName   = r.payor|| p.payorType || "";
   const payorSrc    = r.payorSrc || p.payorSource || "";
-  const payorType   = p.payorType || "Medicaid";
+  const payorType   = r.payorType || p.payorType || "Medicaid";
   const gateway     = (r.gw && r.gw !== "") ? r.gw : (p.gateway || "");
   const soc         = r.soc  || "01/21/25";
   const refId       = (initialEntry && initialEntry.authNo) || "REFE023948217";
@@ -2379,6 +2377,7 @@ function EligEntryDrawer({ row, patient, onClose, onSave, initialEntry, onNoteAd
 
 // ── Eligibility Request View — orchestrating component ────────
 function EligibilityRequestView({ batchFilter, onClearBatch, onViewBatch, onPatient, review, onExitReview, alertFilter, onClearAlert, openManageRow, onManageRowOpened, sharedInitDate, setSharedInitDate, sharedFieldFilters, setSharedFieldFilters, sharedFollowUp, setSharedFollowUp, sharedEligEntries, setSharedEligEntries }) {
+  if (window.useBRStore) window.useBRStore();
   const [reviewedSet, setReviewed]  = useERV({});
   const [_followUp, _setFollowUp]    = useERV({});
   const followUp = sharedFollowUp !== undefined ? sharedFollowUp : _followUp;
@@ -2411,6 +2410,7 @@ function EligibilityRequestView({ batchFilter, onClearBatch, onViewBatch, onPati
     if (alertFilter.type === "atReason") { setAtReasonFilter([alertFilter.reason]); setAtFilter("warning"); setStatusFilter(null); }
     else if (alertFilter.type === "status") { setStatusFilter(alertFilter.status); setAtFilter(null); setAtReasonFilter(null); }
     else if (alertFilter.type === "followup") { setStatusFilter(null); setAtFilter(null); setAtReasonFilter(null); }
+    else if (alertFilter.type === "atStatus") { setAtFilter(alertFilter.at); setAtReasonFilter(null); setStatusFilter(null); }
     else if (alertFilter.type === "at") {
       const na = (typeof window !== "undefined" && window.computeEligNA) ? window.computeEligNA() : { termReasons:[], failReasons:[] };
       const grp = alertFilter.group === "failed" ? na.failReasons : na.termReasons;
@@ -2486,21 +2486,24 @@ function EligibilityRequestView({ batchFilter, onClearBatch, onViewBatch, onPati
   const ervCounts = getERVCounts(countsBase, statusFilter);
 
   // Apply filters
-  const ERV_STAGES = ["Obtain payor source verification","Review eligibility alert"];
+  const ERV_STAGES = ["Obtain Payor Source Verification","Review Eligibility Alert"];
   const ERV_SERVICE_LINES = ["Home Health","Hospice","Personal Care"];
   let rows = searchedRows.map((r, i) => {
     const e = eligEntries[r.id];
     const n = parseInt(String(r.id).replace(/\D/g,""), 10) || (i+1);
     return { ...r,
       txnType: n % 3 === 0 ? "RECERT" : "SOC",
-      stage: ((batchFilter && batchFilter.ids) || (window.EBV_ROWS||[]).some(b => (b.members||[]).includes(r.id))) ? "" : ERV_STAGES[n % ERV_STAGES.length],
+      stage: r.stage || (((batchFilter && batchFilter.ids) || (window.EBV_ROWS||[]).some(b => (b.members||[]).includes(r.id))) ? "" : ERV_STAGES[n % ERV_STAGES.length]),
       episodeId: "EP" + String(100000 + n * 37),
-      serviceLine: ERV_SERVICE_LINES[n % ERV_SERVICE_LINES.length],
+      serviceLine: r.name === "Guy Hawkins" ? "Hospice" : ERV_SERVICE_LINES[n % ERV_SERVICE_LINES.length],
       hierarchy: n % 4 === 0 ? "Secondary" : n % 7 === 0 ? "Tertiary" : "Primary",
       ehrSync: n % 5 !== 0, followUp: followUp[r.id] !== undefined ? followUp[r.id] : r.followUp, cov: e ? e.cov : r.cov, action: e ? "view" : r.action };
   });
   if (!(batchFilter && batchFilter.ids) && initDate) rows = rows.filter(r => window.dateInRange(r.eligInit, initDate));
   if (alertFilter && alertFilter.type === "alert") rows = rows.filter(r => (r.alertList || []).includes(alertFilter.label));
+  if (alertFilter && alertFilter.type === "field") rows = rows.filter(r => (r[alertFilter.field] || "") === alertFilter.value || (alertFilter.value === "" && (!r[alertFilter.field] || r[alertFilter.field] === "-")));
+  if (alertFilter && alertFilter.type === "payorType" && window.dashPtype) rows = rows.filter(r => window.dashPtype(r.payor, r.payorSrc) === alertFilter.value);
+  if (alertFilter && alertFilter.type === "payorGroup" && window.dashPayorGroup) rows = rows.filter(r => window.dashPayorGroup(r.payor) === alertFilter.value);
   if (alertFilter && alertFilter.type === "followup") rows = rows.filter(r => r.followUp && r.followUp !== "-" && r.followUp !== "");
   if (atReasonFilter && atReasonFilter.length) rows = rows.filter(r => r.at === "warning" && atReasonFilter.includes(r.atReason));
   if (statusFilter) rows = rows.filter(r => r.cov === statusFilter || (statusFilter === "alerts" && r.alerts > 0) || (statusFilter === "all"));
@@ -2509,7 +2512,7 @@ function EligibilityRequestView({ batchFilter, onClearBatch, onViewBatch, onPati
   // OR inactive / alerts / exception coverage) AND not yet reviewed. Checking a
   // row's Reviewed box drops it from this list; with review off, all rows show
   // and reviewed ones keep their checkmark.
-  const needsReview = (r) => r.at === "warning" || r.cov === "inactive" || r.alerts > 0 || r.cov === "exception";
+  const needsReview = (r) => r.at === "warning" || r.cov === "exception" || (alertFilter && alertFilter.type === "alert" && r.alerts > 0);
   if (review) rows = rows.filter(r => needsReview(r) && !reviewedSet[r.id]);
   window.useBRScope("elig", rows, reviewedSet, setReviewed);
   // Sort (simple string compare)
@@ -2532,6 +2535,9 @@ function EligibilityRequestView({ batchFilter, onClearBatch, onViewBatch, onPati
   if (alertFilter && alertFilter.type === "followup") {
     chips.push({ id:"followupf", label:"Due For Follow Up", onRemove: () => onClearAlert && onClearAlert() });
   }
+  if (alertFilter && ["field","payorType","payorGroup"].includes(alertFilter.type)) {
+    chips.push({ id:"dashf", label: alertFilter.type === "field" ? (alertFilter.label || alertFilter.value) : (alertFilter.type === "payorType" ? "Payor Type: " : "Payor: ") + alertFilter.value, onRemove: () => onClearAlert && onClearAlert() });
+  }
   if (alertFilter && alertFilter.type === "alert") {
     chips.push({ id:"alertf", label:`Eligibility Alert: ${alertFilter.label}`, onRemove: () => onClearAlert && onClearAlert() });
   }
@@ -2550,8 +2556,6 @@ function EligibilityRequestView({ batchFilter, onClearBatch, onViewBatch, onPati
   if (review) {
     [
       { id:"rv-at",   label:"Automation Status: Needs Attention" },
-      { id:"rv-inact",label:"Coverage Status: Inactive Coverage" },
-      { id:"rv-alert",label:"Coverage Status: Eligibility Alerts" },
       { id:"rv-exc",  label:"Coverage Status: Exceptions" },
       { id:"rv-nr",   label:"Reviewed : Not Reviewed" },
     ].forEach(c => chips.push({ ...c, onRemove: () => onExitReview && onExitReview() }));
@@ -2584,11 +2588,11 @@ function EligibilityRequestView({ batchFilter, onClearBatch, onViewBatch, onPati
           <ERVTitleCluster activeStatus={statusFilter} onClearStatus={()=>setStatusFilter(null)} modeFilter={modeFilter} onModeFilter={setModeFilter} viewTab={viewTab} onViewTab={setViewTab} sectionTabs={<ERVSectionTabs value={ervSection} onChange={setErvSection} />} hchb={hchb} />
         </div>
         <div style={{flex:"0 1 auto",minWidth:0,display:"flex",justifyContent:"flex-end",marginLeft:"auto",maxWidth:"100%"}}>
-          <ERVStatusStrip hchb={hchb} counts={ervCounts} activeStatus={statusFilter} onPick={(v)=>{ setStatusFilter(v); if(v) setAtFilter(null); }} />
+          <ERVStatusStrip hchb={hchb} reviewMode={!!review} counts={ervCounts} activeStatus={statusFilter} onPick={(v)=>{ setStatusFilter(v); if(v) setAtFilter(null); }} />
         </div>
       </div>
       <div style={{padding:"8px 24px",display:"flex",justifyContent:"flex-end",position:"relative",top:-8}}>
-        <ERVAutomationStatus counts={ervCounts} atFilter={atFilter} onFilter={(v)=>{ setAtFilter(v); if(v) setStatusFilter(null); if(!v) setAtReasonFilter(null); }} statusActive={!!statusFilter} atReasonFilter={atReasonFilter} naFilteredCount={(atReasonFilter && atReasonFilter.length) ? scopedRows.filter(r => r.at === "warning" && atReasonFilter.includes(r.atReason)).length : 0} onApply={(reasons)=>{ setStatusFilter(null); setAtFilter("warning"); setAtReasonFilter(reasons && reasons.length ? reasons : null); if (onClearAlert) onClearAlert(); }} />
+        <ERVAutomationStatus reviewMode={!!review} counts={ervCounts} atFilter={atFilter} onFilter={(v)=>{ setAtFilter(v); if(v) setStatusFilter(null); if(!v) setAtReasonFilter(null); }} statusActive={!!statusFilter} atReasonFilter={atReasonFilter} naFilteredCount={(atReasonFilter && atReasonFilter.length) ? scopedRows.filter(r => r.at === "warning" && atReasonFilter.includes(r.atReason)).length : 0} onApply={(reasons)=>{ setStatusFilter(null); setAtFilter("warning"); setAtReasonFilter(reasons && reasons.length ? reasons : null); if (onClearAlert) onClearAlert(); }} />
       </div>
       <div style={{padding:"0 24px 24px",maxWidth:"100%",minWidth:0}}>
       <div ref={gridScrollRef} className="ws-hscroll" style={{overflowX:"scroll",overflowY:"visible",width:"100%",maxWidth:"100%",minWidth:0,paddingBottom:8}}>

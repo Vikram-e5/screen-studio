@@ -27,6 +27,7 @@ const IPT_ROWS = [
 IPT_ROWS.forEach((r,i)=>{
   r.patientId = r.patientId || String(4001234+i*17);
   r.sparcId = r.sparcId || ("SPC"+String(208310+i*23));
+  r.initDate = r.initDate || ("04/"+String(2+(i*3)%26).padStart(2,"0")+"/25");
   const ok = r.ehrSync;
   r.ehrTasks = r.ehrTasks || [
     ["Task 1 Stage Completion", ok || !(r.chartStage==="Chart Failed" && r.chartPct<30)],
@@ -58,7 +59,6 @@ function computeIptNA(rows) {
 const IPT_FILTER_FIELDS = [
   { key:"agency",     label:"Agency" },
   { key:"branch",     label:"Branch" },
-  { key:"episodeId",  label:"Episode ID" },
   { key:"chartLabel", label:"Chart Status" },
 ];
 const iptHasChart = r => r.chartPct!==null && r.chartPct!==undefined && r.chartPct!=="";
@@ -187,11 +187,12 @@ function IPTEHRSyncCell({ row }) {
 
 const IPT_COLS = [
   { key:"name",    label:"Patient Name",  grid:"minmax(120px,1.3fr)" },
+  { key:"mrn",     label:"MRN",           grid:"minmax(100px,1fr)" },
+  { key:"patientId",label:"Patient ID",   grid:"minmax(84px,0.8fr)" },
   { key:"agency",  label:"Agency",        grid:"minmax(84px,0.8fr)" },
   { key:"branch",  label:"Branch",        grid:"minmax(64px,0.6fr)" },
-  { key:"mrn",     label:"MRN",           grid:"minmax(100px,1fr)" },
   { key:"episodeId",label:"Episode ID",   grid:"minmax(84px,0.8fr)" },
-  { key:"patientId",label:"Patient ID",   grid:"minmax(84px,0.8fr)" },
+  { key:"initDate",label:"Patient Intake Init. Date", grid:"minmax(110px,1fr)" },
   { key:"ehrSync", label:"EHR Sync",      grid:"80px", align:"center" },
   { key:"chart",   label:"Chart Status",  grid:"minmax(96px,0.9fr)", align:"center" },
   { key:"at",      label:"AT Status",     grid:"80px", align:"center" },
@@ -294,11 +295,12 @@ function IPTRow({ row, onNameClick, onDocsClick, onAlertsClick, onChartClick, re
     <div style={{marginBottom:8}}>
       <div style={{display:"grid",gridTemplateColumns:IPT_GRID,alignItems:"center",height:48,padding:"0 11px",border:"1px solid #e2e8f0",borderRadius:6,boxShadow:"0 1px 2px rgba(15,23,42,0.03)",background:"#fff",gap:6}}>
         <div style={{...cell(),gap:bulkMode?16:0}} title={row.name}>{bulkMode && <IPTCheckbox checked={!!selected||reviewed} locked={reviewed} onToggle={()=>onSelect(row.id)} />}<span onClick={()=>onNameClick(row)} style={{color:"#2563eb",cursor:"pointer",overflow:"hidden",textOverflow:"ellipsis"}}>{row.name}</span></div>
+        <div style={cell()}>{row.mrn}</div>
+        <div style={cell()}>{row.patientId}</div>
         <div style={cell()}>{row.agency}</div>
         <div style={{...cell(),color:"#3b82f6",fontWeight:600}}>{row.branch}</div>
-        <div style={cell()}>{row.mrn}</div>
         <div style={cell()}>{row.episodeId}</div>
-        <div style={cell()}>{row.patientId}</div>
+        <div style={cell()}>{row.initDate}</div>
         <div style={{...cell("center"),overflow:"visible"}}><IPTEHRSyncCell row={row} /></div>
         <div style={cell("center")}><IPTChartPill row={row} onClick={()=>onChartClick(row)} /></div>
         <div style={cell("center")}>{(()=>{ const c=IPT_AT_CARDS.find(x=>x.id===row.at); return c&&c.icon ? <IPTATHover row={row} label={c.label} icon={<img src={c.icon} alt={c.label} style={{width:18,height:18,objectFit:"contain"}} />} /> : dash; })()}</div>
@@ -423,12 +425,12 @@ function IntakePatientView({ review, bulkMode, onBulkApi, onExitBulk }) {
   if (effAt==="warning" && reasonFilter && reasonFilter.length) rows = rows.filter(r=>reasonFilter.includes(r.atReason));
   if (fieldFilters.length) rows = rows.filter(r=>fieldFilters.every(f=>f.values.includes(r[f.field])));
   if (effAt==="warning") rows = [...rows].sort((a,b)=>(b.id==="it16")-(a.id==="it16"));
-  if (search.trim()) { const q=search.trim().toLowerCase(); rows = rows.filter(r=>[r.name,r.mrn,r.patientId,r.sparcId].some(v=>String(v||"").toLowerCase().includes(q))); }
+  if (search.trim()) { const q=search.trim().toLowerCase(); rows = rows.filter(r=>[r.name,r.mrn,r.patientId,r.sparcId,r.episodeId].some(v=>String(v||"").toLowerCase().includes(q))); }
 
   return (
     <div style={{background:"#fff",minHeight:"100%",display:"flex",flexDirection:"column"}}>
       {window.ARVFilterBarChips
-        ? <window.ARVFilterBarChips dateLabel="Patient Intake Init. Date : 04/01/25 – 04/30/25" searchPlaceholder="Search by Patient Name, MRN, Patient ID, Sparc ID" searchValue={search} onSearch={setSearch} filterFields={IPT_FILTER_FIELDS} filterRows={IPT_ROWS} fieldFilters={fieldFilters} onFieldFilters={setFieldFilters} onClearFilters={fieldFilters.length?()=>setFieldFilters([]):null} />
+        ? <window.ARVFilterBarChips dateLabel="Patient Intake Init. Date : 04/01/25 – 04/30/25" searchPlaceholder="Search by Patient Name, MRN, Patient ID, Episode ID, Sparc ID" searchValue={search} onSearch={setSearch} filterFields={IPT_FILTER_FIELDS} filterRows={IPT_ROWS} fieldFilters={fieldFilters} onFieldFilters={setFieldFilters} onClearFilters={fieldFilters.length?()=>setFieldFilters([]):null} />
         : <IPTFilterBar search={search} onSearch={setSearch} />}
       {(idsFilter || chartFilter || (reasonFilter && reasonFilter.length)) && (
         <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:8,padding:"10px 24px 0"}}>

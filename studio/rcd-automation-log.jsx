@@ -105,8 +105,8 @@ const RCD_PCR_COLS = [
   { key:"bpStartDate", label:"BP Start Date", w:"120px", sort:true },
   { key:"st",     label:"Start Time",     w:"150px", sort:true },
   { key:"et",     label:"End Time",       w:"150px", sort:true },
-  { key:"sinceUpdate",  label:"Elapsed Time from Last Update",         w:"200px", sort:true },
-  { key:"sinceArrived", label:"Elapsed Time from Transaction Arrived", w:"240px", sort:true },
+  { key:"sinceUpdate",  label:"Elapsed Time since Last Update",         w:"200px", sort:true },
+  { key:"sinceArrived", label:"Elapsed Time since Transaction Arrived Date", w:"240px", sort:true },
   { key:"status", label:"Status",         w:"180px", sort:true },
 ];
 const RCD_STATUS_COLOR = {
@@ -165,8 +165,8 @@ const RCD_PCR_FIELDS = [
   { key:"stage",           label:"Current Stage" },
   { key:"st",              label:"Start Time" },
   { key:"et",              label:"End Time" },
-  { key:"sinceUpdate",     label:"Elapsed Time from Last Update",         radio:true },
-  { key:"sinceArrived",    label:"Elapsed Time from Transaction Arrived", radio:true },
+  { key:"sinceUpdate",     label:"Elapsed Time since Last Update",         radio:true },
+  { key:"sinceArrived",    label:"Elapsed Time since Transaction Arrived Date", radio:true },
 ];
 // Elapsed-time buckets for the radio filter (value in hours; lt = less than, gt = more than).
 const RCD_ELAPSED_OPTS = [

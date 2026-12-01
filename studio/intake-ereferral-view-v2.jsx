@@ -99,7 +99,7 @@ function IERFilterBar({ search, onSearch, datePicker, filterFields, filterRows, 
     <div style={{background:"#eef4fb",borderBottom:"1px solid #e2e8f0",padding:"10px 24px",display:"flex",alignItems:"center",gap:14,flexWrap:"nowrap"}}>
       <div style={{position:"relative",flexShrink:0}} ref={dref}>
         <button type="button" onClick={()=> datePicker && setDpOpen(v=>!v)} style={{background:"#fff",border:"1px solid #d8d8d8",borderRadius:4,padding:"5px 12px",font:"400 12px/16px Roboto",color:"#0f172a",cursor:"pointer",display:"inline-flex",alignItems:"center",gap:8,flexShrink:0,whiteSpace:"nowrap"}}>
-          {datePicker ? `${datePicker.label} : ${datePicker.value ? datePicker.value.start + " – " + datePicker.value.end : "All"}` : "Referral Date : 04/01/25 – 04/30/25"}
+          {datePicker ? `${datePicker.label} : ${datePicker.value ? datePicker.value.start + " – " + datePicker.value.end : "All"}` : "Referral Init. Date : 04/01/25 – 04/30/25"}
           <span style={{color:"#94a3b8",fontSize:9}}>▾</span>
         </button>
         {dpOpen && DP && datePicker && (
@@ -239,12 +239,13 @@ function IERRespPill({ resp, onClick }) {
 
 const IER_COLS = [
   { key:"name",    label:"Patient Name",      grid:"minmax(120px,1.3fr)", sortable:true },
+  { key:"refId",   label:"Referral ID",       grid:"minmax(110px,1.1fr)", sortable:true },
   { key:"agency",  label:"Agency",            grid:"minmax(76px,0.7fr)",  sortable:true },
   { key:"branch",  label:"Branch",            grid:"minmax(64px,0.6fr)",  sortable:true },
   { key:"plan",    label:"Primary Plan",      grid:"minmax(100px,1fr)",   sortable:true },
   { key:"zip",     label:"Zip code",           grid:"minmax(96px,0.7fr)",  sortable:true },
   { key:"refSource", label:"Referral Source",  grid:"minmax(150px,1.3fr)", sortable:true },
-  { key:"refId",   label:"Referral ID",       grid:"minmax(110px,1.1fr)", sortable:true },
+  { key:"initDate", label:"Referral Init. Date", grid:"minmax(96px,0.9fr)", sortable:true },
   { key:"refDate", label:"Referral Date",     grid:"minmax(92px,0.9fr)",  sortable:true },
   { key:"resp",    label:"Referral Response", grid:"156px", sortable:true, align:"center" },
   { key:"docSend", label:"Referral Hub Data Sync", grid:"116px", sortable:true, align:"center", wrap:true, tip:"Status of Patient Data and Documents sent to Referral Hub" },
@@ -256,6 +257,7 @@ const IER_STICKY = { resp:348, docSend:226, at:148, docs:90, reviewed:0 };
 const ierStk = (k,bg,pad) => IER_STICKY[k]===undefined ? {} : { position:"sticky", right:IER_STICKY[k], zIndex:1, background:bg, alignSelf:"stretch", marginLeft:-6, paddingLeft:6, ...(k==="reviewed"?{marginRight:-pad,paddingRight:pad}:{}), ...(k==="resp"?{boxShadow:"-6px 0 6px -6px rgba(15,23,42,0.15)"}:{}) };
 const IER_GRID = IER_COLS.map(c=>c.grid).join(" ");
 const IER_ACC_FIELDS = [["gender","Gender"],["ssd","SOC"],["comments","Referral Comment"],["pdd","Discharge Date"],["careType","Type of Care"],["refSource","Referral Source"],["rulesResp","Rules Engine Response"],["respReason","Referral Response Reason"],["agencyRespReason","Agency Referral Response Reason"],["docSendStatus","Document Send Status"],["hubAck","Referral Hub Ack Status"],["receiverCode","Receiver Branch Code"]];
+IER_ROWS.forEach((r,i)=>{ if(r.initDate) return; const m=/^(\d\d)\/(\d\d)\/(\d\d)$/.exec(r.refDate||""); if(!m) return; const d=new Date(2000+ +m[3], +m[1]-1, +m[2]-(1+i%2)); r.initDate=String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0")+"/"+String(d.getFullYear()).slice(2); });
 const IER_FLAG_FIELDS = { payerMatched:1, zipMatched:1, srcMatched:1 };
 (function(){
   const care=["Home Health","Hospice","Home Health","Home Health","Hospice"];
@@ -353,12 +355,13 @@ function IERRow({ row, onDocsClick, onRespClick, onAlertsClick, reviewed, onRevi
     <div style={{marginBottom:8}}>
       <div style={{display:"grid",gridTemplateColumns:IER_GRID,alignItems:"center",height:48,padding:"0 11px",border:"1px solid #e2e8f0",borderRadius:6,boxShadow:"0 1px 2px rgba(15,23,42,0.03)",background:"#fff",gap:6}}>
         <div style={{...cell(),position:"sticky",left:0,zIndex:1,background:"#fff",alignSelf:"stretch",margin:"0 0 0 -11px",paddingLeft:11,boxShadow:"6px 0 6px -6px rgba(15,23,42,0.15)",gap:bulkMode?16:0}}>{bulkMode && <IERCheckbox checked={!!selected||reviewed} locked={reviewed} onToggle={()=>onSelect(row.id)} />}<a href="#" title={row.name} onClick={(e)=>{e.preventDefault(); e.stopPropagation(); window.__openReferralDrawer && window.__openReferralDrawer(row);}} style={{color:"#1677ff",font:"500 13px/16px Roboto",textDecoration:"none",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{row.name}</a></div>
+        <div style={{...cell(),color:"#1e40af"}}>{row.refId}</div>
         <div style={cell()}>{row.agency}</div>
         <div style={{...cell(),color:"#3b82f6",fontWeight:600}}>{row.branch}</div>
         <div style={cell()} title={row.plan}>{row.plan}</div>
         <div style={cell()}>{row.zip}</div>
         <div style={cell()} title={row.refSource}>{row.refSource}</div>
-        <div style={{...cell(),color:"#1e40af"}}>{row.refId}</div>
+        <div style={cell()}>{row.initDate}</div>
         <div style={cell()}>{row.refDate}</div>
         <div style={{...cell("center"),...ierStk("resp","#fff",11)}}><IERRespPill resp={row.resp} onClick={()=>onRespClick(row)} /></div>
         <div style={{...cell("center"),...ierStk("docSend","#fff",11)}}><IERDocSendIcon status={ierDocSend(row)} /></div>
@@ -447,6 +450,7 @@ function IERScroll({ children }) {
 }
 
 const IER_SORT_VAL = {
+  initDate: r => { const m=/^(\d\d)\/(\d\d)\/(\d\d)$/.exec(r.initDate||""); return m ? m[3]+m[1]+m[2] : ""; },
   refDate: r => { const m=/^(\d\d)\/(\d\d)\/(\d\d)$/.exec(r.refDate||""); return m ? m[3]+m[1]+m[2] : ""; },
   resp: r => (IER_RESP_PILL[r.resp]||{}).label || "",
   docSend: r => { const s=String(ierDocSend(r)); return !s ? 2 : /^(sent|yes)$/i.test(s) ? 0 : 1; },
@@ -482,7 +486,7 @@ function IntakeEReferralView({ review, bulkMode, onBulkApi, onExitBulk }) {
   const [atFilter, setAtFilter] = useIER(null);
   const [atReasonFilter, setAtReasonFilter] = useIER(null);
   const [fieldFilters, setFieldFilters] = useIER([]);
-  const [initDate, setInitDate] = useIER(()=>window.defaultDateRange([...new Set(IER_ROWS.map(r=>r.refDate))],30));
+  const [initDate, setInitDate] = useIER(()=>window.defaultDateRange([...new Set(IER_ROWS.map(r=>r.initDate))],30));
   const [search, setSearch] = useIER("");
   // Arriving from the E-referral dashboard: show exactly the records behind the clicked count.
   const [focus, setFocus] = useIER(()=>{ const f = window.__ierFocus; window.__ierFocus = null; return f && f.ids ? f : null; });
@@ -515,7 +519,7 @@ function IntakeEReferralView({ review, bulkMode, onBulkApi, onExitBulk }) {
   const revMatch = r => r.at==="warning" || REV_RESP.includes(r.resp);
   // One scope drives the table, the response summary and the AT status so the three always tally.
   let scope = IER_ROWS.filter(r=>fieldFilters.every(f=>f.values.includes(r[f.field])));
-  scope = focus ? scope.filter(r=>focus.ids.includes(r.id)) : scope.filter(r=>window.dateInRange(r.refDate, initDate));
+  scope = focus ? scope.filter(r=>focus.ids.includes(r.id)) : scope.filter(r=>window.dateInRange(r.initDate, initDate));
   if (search.trim()) { const q=search.toLowerCase(); scope = scope.filter(r=>r.name.toLowerCase().includes(q)||r.refId.toLowerCase().includes(q)); }
   if (review) scope = scope.filter(r=>revMatch(r) && !reviewedSet[r.id]);
   const visScope = exclOn ? scope.filter(r=>r.resp!=="ineligible") : scope;
@@ -543,7 +547,7 @@ function IntakeEReferralView({ review, bulkMode, onBulkApi, onExitBulk }) {
 
   return (
     <div style={{background:"#fff",minHeight:"100%",display:"flex",flexDirection:"column"}}>
-      <IERFilterBar search={search} onSearch={setSearch} datePicker={{label:"Referral Date", value:initDate, available:IER_ROWS.map(r=>r.refDate), onChange:setInitDate}} filterFields={IER_FILTER_FIELDS} filterRows={IER_ROWS} fieldFilters={fieldFilters} onFieldFilters={setFieldFilters} chips={chips} onClearFilters={()=>{ setFocus(null); setRespFilter(null); setAtFilter(null); setAtReasonFilter(null); setFieldFilters([]); }} />
+      <IERFilterBar search={search} onSearch={setSearch} datePicker={{label:"Referral Init. Date", value:initDate, available:IER_ROWS.map(r=>r.initDate), onChange:setInitDate}} filterFields={IER_FILTER_FIELDS} filterRows={IER_ROWS} fieldFilters={fieldFilters} onFieldFilters={setFieldFilters} chips={chips} onClearFilters={()=>{ setFocus(null); setRespFilter(null); setAtFilter(null); setAtReasonFilter(null); setFieldFilters([]); }} />
       <div style={{padding:"18px 24px 14px",display:"flex",alignItems:"flex-start",gap:24,borderBottom:"1px solid #e2e8f0"}}>
         <IERTitleCluster excludeInel={excludeInel} disabled={false} onExcludeInel={()=>{ if(!excludeInel && respFilter==="ineligible") setRespFilter(null); setExcludeInel(x=>!x); }} />
         <div style={{marginLeft:"auto",display:"flex",flexDirection:"column",alignItems:"stretch",gap:8,flex:"1 1 820px",maxWidth:820,minWidth:0}}>

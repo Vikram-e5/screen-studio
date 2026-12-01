@@ -158,9 +158,10 @@ function BRBox({ on, locked, onClick, title }) {
     {on && <span style={{color:"#fff",fontSize:11,lineHeight:1,fontWeight:700}}>✓</span>}</span>;
 }
 // Wraps a grid's Reviewed? checkbox: locked grey tick once reviewed, selection box during Bulk Review.
-function BRCell({ scope, id, reviewed, children }) {
+function BRCell({ scope, id, reviewed, children, blank }) {
   const s = useBRStore();
   if (reviewed) return <BRBox on locked title="Reviewed" />;
+  if (s.active===scope && blank) return null;
   if (s.active===scope) return <BRBox on={!!s.sel[id]} onClick={()=>s.toggle(id)} title="Select record" />;
   return children;
 }
@@ -172,7 +173,13 @@ function useBRScope(scope, rows, reviewedSet, setReviewedSet) {
 }
 // Only-mark-never-unmark toggle for single-record review.
 const brMarkOnly = (set) => (id) => set(m => m[id] ? m : ({...m,[id]:true}));
-Object.assign(window, { BRStore, BRCell, useBRScope, brMarkOnly });
+// Selection box shown beside the patient name during Bulk Review (Intake-style).
+function BRNameBox({ scope, id, reviewed }) {
+  const s = useBRStore();
+  if (s.active!==scope) return null;
+  return <span style={{marginRight:16,display:"inline-flex"}}><BRBox on={reviewed||!!s.sel[id]} locked={reviewed} onClick={()=>s.toggle(id)} title={reviewed?"Reviewed":"Select record"} /></span>;
+}
+Object.assign(window, { useBRStore, BRBox, BRStore, BRCell, BRNameBox, useBRScope, brMarkOnly });
 function BRBandControls({ scope, onReviewOff }) {
   const s = useBRStore();
   const [confirm, setConfirm] = useP(false);
@@ -189,10 +196,10 @@ function BRBandControls({ scope, onReviewOff }) {
   return (
     <React.Fragment>
       <div style={{position:"absolute",left:"50%",top:-6,transform:"translateX(-50%)",display:"flex",alignItems:"center",gap:12,background:"#fff",borderRadius:999,padding:"7px 10px 7px 18px",boxShadow:"0 8px 24px rgba(6,17,33,.35)",zIndex:20,whiteSpace:"nowrap"}}>
-        <span style={{display:"inline-flex",alignItems:"center",gap:8,font:"400 13px/18px Roboto",color:"#334155",cursor:vis.length?"pointer":"default"}} onClick={()=>{ if(!vis.length) return; const n2={...s.sel}; vis.forEach(id=>{ n2[id]=!allOn; }); s.sel=n2; s.emit(); }}>
+        {scope!=="elig" && <React.Fragment><span style={{display:"inline-flex",alignItems:"center",gap:8,font:"400 13px/18px Roboto",color:"#334155",cursor:vis.length?"pointer":"default"}} onClick={()=>{ if(!vis.length) return; const n2={...s.sel}; vis.forEach(id=>{ n2[id]=!allOn; }); s.sel=n2; s.emit(); }}>
           <BRBox on={allOn} locked={!vis.length} onClick={()=>{}} />Select all
         </span>
-        <span style={{width:1,height:16,background:"#e2e8f0"}}></span>
+        <span style={{width:1,height:16,background:"#e2e8f0"}}></span></React.Fragment>}
         <span style={{font:"500 13px/18px Roboto",color:"#0f172a"}}>{n} selected</span>
         <button type="button" disabled={!n} onClick={()=>setConfirm(true)} style={{background:n?"#1677FF":"#f4f6f9",border:"none",borderRadius:999,padding:"7px 16px",font:"500 13px/18px Roboto",color:n?"#fff":"#b6bcc6",cursor:n?"pointer":"default"}}>Mark as Reviewed</button>
         <button type="button" onClick={()=>s.stop()} title="Close bulk selection" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:20,height:20,borderRadius:"50%",border:"none",background:"#f1f3f5",color:"#64748b",font:"400 13px/1 Roboto",cursor:"pointer",padding:0}}>✕</button>
@@ -313,7 +320,7 @@ function EligibilitySection({ sub, onSub, onPatient, alertFilter, onClearAlert, 
   // HCHB demo version has no Eligibility Batch View.
   const [hchbVer, setHchbVer] = useP(()=>(typeof window!=="undefined" && window.__demoVersion==="hchb"));
   React.useEffect(()=>{ const h=()=>setHchbVer(window.__demoVersion==="hchb"); document.addEventListener("demoVersionChange",h); return ()=>document.removeEventListener("demoVersionChange",h); },[]);
-  React.useEffect(()=>{ if (!hchbVer && sub===0) onSub(3); if (hchbVer && sub===3) onSub(0); },[hchbVer, sub]);
+  React.useEffect(()=>{ if (!hchbVer && sub===0) onSub(3); if (hchbVer && sub===3) onSub(1); },[hchbVer, sub]);
   // HCHB demo version uses its own Eligibility screen set (hchb/*.jsx).
   const HNS = hchbVer && window.HCHB;
   const ERVComp = (HNS && HNS.EligibilityRequestView) || EligibilityRequestView;
@@ -325,7 +332,7 @@ function EligibilitySection({ sub, onSub, onPatient, alertFilter, onClearAlert, 
     { label: "Alert Adjudication",       icon: "☰", id: 4 },
     { label: "Automation Log",           icon: "",  id: 2 },
   ];
-  const [review, setReview] = useP(false);
+  const [review, setReview] = useP(()=>{ const v = !!window.__eligReviewOn; window.__eligReviewOn = false; return v; });
   // WellSky has no Alert / HO Intake grids — dashboard drill-ins render the HCHB section grid.
   const [secFocus, setSecFocus] = useP(()=>{ const f=window.__ervFocus; return f && !f.used && !hchbVer ? f.section : null; });
   React.useEffect(()=>{ if (sub!==1) setSecFocus(null); },[sub]);
@@ -348,17 +355,21 @@ function EligibilitySection({ sub, onSub, onPatient, alertFilter, onClearAlert, 
         ? <ERVComp batchFilter={batchRecords} onClearBatch={()=>setBatchRecords(null)} onViewBatch={(bf)=>{ setBatchFileFilter(bf.file); setBatchRecords(null); onSub(0); }} onPatient={onPatient} review={review} onExitReview={()=>setReview(false)} alertFilter={alertFilter} onClearAlert={onClearAlert} openManageRow={openManageRow} onManageRowOpened={onManageRowOpened} sharedInitDate={eligFilters&&eligFilters.initDate} setSharedInitDate={eligFilters&&eligFilters.setInitDate} sharedFieldFilters={eligFilters&&eligFilters.fieldFilters} setSharedFieldFilters={eligFilters&&eligFilters.setFieldFilters} sharedFollowUp={eligFilters&&eligFilters.followUp} setSharedFollowUp={eligFilters&&eligFilters.setFollowUp} sharedEligEntries={eligFilters&&eligFilters.eligEntries} setSharedEligEntries={eligFilters&&eligFilters.setEligEntries} />
         : sub===0
         ? <EBVComp fileFilter={batchFileFilter} onClearFileFilter={()=>setBatchFileFilter(null)} onTotalRecords={(row)=>{ setBatchRecords({ batch:row.batch, file:row.file, ids:row.members || null, total:row.total }); onSub(1); }} />
-        : <ERVAutomationLogView onRefClick={onRefClick} />}
+        : (hchbVer ? <ERVLogTabs onRefClick={onRefClick} /> : <ERVAutomationLogView onRefClick={onRefClick} />)}
     </div>
   );
 }
 
 // ── INTAKE SECTION ────────────────────────────────────────────
 function IntakeSection({ sub, onSub }) {
+  const [hchbVer, setHchbVer] = useP(()=>(typeof window!=="undefined" && window.__demoVersion==="hchb"));
+  React.useEffect(()=>{ const h=()=>setHchbVer(window.__demoVersion==="hchb"); document.addEventListener("demoVersionChange",h); return ()=>document.removeEventListener("demoVersionChange",h); },[]);
+  React.useEffect(()=>{ if (!hchbVer && sub===3) onSub(0); },[hchbVer, sub]);
   const subTabs = [
-    { label: "E-referral",       icon: ""  },
-    { label: "Patient intake",   icon: ""  },
-    { label: "Automation Log",   icon: ""  },
+    { label: "E-referral",       icon: "", id: 0 },
+    { label: "Eligibility Pre-Verification", icon: "", id: 3, hidden: !hchbVer },
+    { label: "Patient intake",   icon: "", id: 1 },
+    { label: "Automation Log",   icon: "", id: 2 },
   ];
   const [review, setReview] = useP(false);
   const [iBulk, setIBulk] = useP(false);
@@ -367,6 +378,7 @@ function IntakeSection({ sub, onSub }) {
   const EReferral = typeof window !== "undefined" && window.IntakeEReferralView;
   const PatientIn = typeof window !== "undefined" && window.IntakePatientView;
   const AutoLog   = typeof window !== "undefined" && window.IntakeAutomationLogView;
+  const PreElig   = typeof window !== "undefined" && window.IntakePreEligibilityView;
   const loading = (what)=><div style={{padding:40,textAlign:"center",color:"#94a3b8"}}>Loading {what}…</div>;
   return (
     <div>
@@ -375,6 +387,7 @@ function IntakeSection({ sub, onSub }) {
       {sub===0 && (EReferral ? <EReferral review={review} bulkMode={iBulk} onBulkApi={setIBulkApi} onExitBulk={()=>{ setIBulk(false); setIBulkApi(null); }} /> : loading("E-referral view"))}
       {sub===1 && (PatientIn ? <PatientIn review={review} bulkMode={iBulk} onBulkApi={setIBulkApi} onExitBulk={()=>{ setIBulk(false); setIBulkApi(null); }} /> : loading("Patient intake view"))}
       {sub===2 && (AutoLog ? <AutoLog onRefClick={()=>{}} /> : loading("log"))}
+      {sub===3 && (PreElig ? <PreElig review={review} /> : loading("pre-verification view"))}
     </div>
   );
 }
@@ -563,11 +576,9 @@ const pasRows = [
   { key:"p8", authInit:"04/22/25",  name:"Leslie Alexander",   mrn:"B6789012345697", agency:"Agency 1", branch:"Bcode", mid:"76722340", src:"Humana Gold P..",  type:"Mcare Adv", gateway:"Availity", soc:"01/15/25",  epiSt:"05/12/25", epiId:"S5T6U7V8", sum:{r:"03",a:"-",d:"-",p:"03"},  recert:"current",  expiring:false, expired:false },
   { key:"p9", authInit:"04/23/25",  name:"Guy Hawkins",        mrn:"L700093345918",  agency:"Agency 1", branch:"Bcode", mid:"30214786", src:"Humana Gold P..",  type:"Mcare Adv", gateway:"Availity", soc:"01/203/25", epiSt:"04/17/25", epiId:"A3B4C5D6", sum:{r:"14",a:"-",d:"-",p:"14"},  recert:"current",  expiring:true,  expired:false },
   { key:"p10", authInit:"04/20/25", name:"Jane Cooper",        mrn:"B6789012345720", agency:"Agency 1", branch:"Bcode", mid:"42512413", src:"Humana Gold P..",  type:"Mcare Adv", gateway:"Availity", soc:"04/01/25",  epiSt:"04/01/25", epiId:"Q9R0S1T2", sum:{r:"29",a:"15",d:"-",p:"-"},  recert:"current",  expiring:false, expired:false },
-  { key:"p11", authInit:"04/25/25", name:"Kristin Watson",     mrn:"B6789012345801", agency:"Agency 1", branch:"Bcode", mid:"20481123", src:"UHC - AARP M..",  type:"Medicare",  gateway:"UHC",      soc:"01/17/25",  epiSt:"03/30/25", epiId:"TY964257", sum:{r:"12",a:"-",d:"-",p:"-"},  recert:"due",      expiring:false, expired:false },
   { key:"p12", authInit:"04/26/25", name:"Cody Fisher",        mrn:"B6789012345802", agency:"Agency 1", branch:"Bcode", mid:"20481124", src:"Aetna Gold Plu..", type:"Medicare",  gateway:"Carelon",  soc:"01/18/25",  epiSt:"04/04/25", epiId:"K7L8M9N0", sum:{r:"34",a:"34",d:"-",p:"-"},  recert:"current",  expiring:false, expired:false },
   { key:"p13", authInit:"04/27/25", name:"Kathryn Murphy",     mrn:"B6789012345803", agency:"Agency 1", branch:"Bcode", mid:"20481125", src:"HumanaChoice..",   type:"Medicare",  gateway:"Availity", soc:"04/18/25",  epiSt:"04/18/25", epiId:"G3H4I5J6", sum:{r:"28",a:"28",d:"-",p:"-"},  recert:"current",  expiring:true,  expired:false },
   { key:"p14", authInit:"04/28/25", name:"Devon Lane",         mrn:"B6789012345804", agency:"Agency 1", branch:"Bcode", mid:"20481126", src:"Humana Gold P..",  type:"Medicare",  gateway:"Availity", soc:"01/21/25",  epiSt:"04/04/25", epiId:"M5N6O7P8", sum:{r:"56",a:"32",d:"24",p:"-"}, recert:"due",      expiring:false, expired:false },
-  { key:"p15", authInit:"04/29/25", name:"Dianne Russell",     mrn:"B6789012345805", agency:"Agency 1", branch:"Bcode", mid:"20481127", src:"Anthem Adv..",     type:"Medicare",  gateway:"Carelon",  soc:"01/15/25",  epiSt:"03/16/25", epiId:"Y7Z8A9B0", sum:{r:"64",a:"64",d:"-",p:"-"},  recert:"past_due", expiring:false, expired:true  },
   { key:"p16", authInit:"04/30/25", name:"Arlene McCoy",       mrn:"B6789012345806", agency:"Agency 1", branch:"Bcode", mid:"20481129", src:"Humana Gold P..",  type:"Medicare",  gateway:"Availity", soc:"01/15/25",  epiSt:"05/12/25", epiId:"S5T6U7V8", sum:{r:"03",a:"-",d:"-",p:"03"},  recert:"current",  expiring:false, expired:false },
 ];
 // Expose Patient Auth Summary rows so the Dashboard's Action Items panel can
@@ -594,6 +605,22 @@ const PAS_FILTER_FIELDS = [
   { key:"gateway", label:"Gateway" },
 ];
 
+// HCHB Eligibility Automation Log — four log tabs
+function ERVLogTabs({ onRefClick }) {
+  const [tab, setTab] = useP("verification");
+  const tabs = [["batch","Batch View"],["verification","Eligibility Verification"],["hospice","HO Intake"],["alert","Alert Adjudication"]];
+  return (
+    <div>
+      <div style={{display:"flex",gap:28,padding:"0 32px",borderBottom:"1px solid #e2e8f0",background:"#fff"}}>
+        {tabs.map(([k,l])=>(
+          <button key={k} onClick={()=>setTab(k)} style={{background:"transparent",border:"none",cursor:"pointer",padding:"13px 2px",font:`${tab===k?500:400} 14px/18px Roboto`,color:tab===k?"#1677FF":"#475569",borderBottom:tab===k?"2px solid #1677FF":"2px solid transparent",marginBottom:-1}}>{l}</button>
+        ))}
+      </div>
+      <ERVAutomationLogView key={tab} variant={tab} onRefClick={onRefClick} />
+    </div>
+  );
+}
+
 // ── Docs Slideout ───────────────────────────────────────────
 function DocsSlideout({ row, entry, fromDetail, onClose }) {
   const [tab, setTab] = React.useState("request");
@@ -609,9 +636,12 @@ function DocsSlideout({ row, entry, fromDetail, onClose }) {
   const responseDocs = isPcr
     ? [{ date:"04/26/25", name:"Decision letter" }]
     : [{ date:"04/26/25", name:"Payor Auth Response" }];
-  const docs = tab==="request" ? requestDocs : responseDocs;
+  const isElig = !isPcr && row.eligInit !== undefined && row.authInit === undefined;
+  const eligDocs = [{ date: row.eligInit || "04/26/25", name:"Payor Eligibility Response" },{ date: row.eligInit || "04/26/25", name:"Member ID Card" }];
+  const docs = isElig ? eligDocs : tab==="request" ? requestDocs : responseDocs;
   const meta = isPcr
     ? [["Ref Id", row.refId || row.dcn || "-"],["Patient Name", row.name || "-"],["MRN", row.mrn || "-"]]
+    : isElig ? [["Patient Name", row.name || "-"],["MRN", row.mrn || "-"],["Mem ID", row.memId || "-"],["Payor Source", row.payorSrc || "-"]]
     : [["REF ID",refId],["Payor Auth ID",payorAuthId],["Auth Type",authType],["Service Type",svc]];
   return (
     <>
@@ -631,7 +661,7 @@ function DocsSlideout({ row, entry, fromDetail, onClose }) {
           ))}
         </div>
         <div style={{display:"flex",alignItems:"center",padding:"0 24px",borderBottom:"1px solid #e5e7eb",gap:0}}>
-          {["request","response"].map(t=>(
+          {isElig ? <span style={{font:"500 13px/16px Roboto",color:"#0f172a",padding:"12px 0"}}>All Documents ({docs.length})</span> : ["request","response"].map(t=>(
             <button key={t} onClick={()=>setTab(t)} style={{border:"none",background:"transparent",padding:"12px 0",marginRight:20,cursor:"pointer",font:"500 13px/16px Roboto",color:tab===t?"#2563eb":"#475569",borderBottom:tab===t?"2px solid #2563eb":"2px solid transparent"}}>
               {t==="request"?"Request Docs":"Response Docs"}
             </button>
@@ -984,7 +1014,7 @@ function FilterPopover({ fields, rows, initial, onApply, onClose }) {
   const ref = React.useRef(null);
   React.useEffect(()=>{ const h=(e)=>{ if(ref.current && !ref.current.contains(e.target)) onClose(); }; document.addEventListener("mousedown",h); return ()=>document.removeEventListener("mousedown",h); },[]);
   const labelOf = (k)=> (fields.find(f=>f.key===k)||{}).label || k;
-  const optionsFor = (k)=> k ? [...new Set(rows.map(r=>r[k]).filter(v=>v&&v!=="-"&&v!=="—"))].sort((a,b)=>String(a).localeCompare(String(b))) : [];
+  const optionsFor = (k)=> k ? ((fields.find(f=>f.key===k)||{}).options || [...new Set(rows.map(r=>r[k]).filter(v=>v&&v!=="-"&&v!=="—"))].sort((a,b)=>String(a).localeCompare(String(b)))) : [];
   const setRow=(i,patch)=>setDraft(d=>d.map((r,j)=>j===i?{...r,...patch}:r));
   const removeRow=(i)=>setDraft(d=>{const n=d.filter((_,j)=>j!==i); return n.length?n:[{field:"",values:[]}];});
   const toggleVal=(i,v)=>setDraft(d=>d.map((r,j)=>{ if(j!==i) return r; const has=r.values.includes(v); return {...r,values: has?r.values.filter(x=>x!==v):[...r.values,v]}; }));
@@ -1674,11 +1704,9 @@ const arvRows = [
   { key:"r8",  name:"Jamie Hebert",      mrn:"B6789015455688", mid:"63928475", agency:"Agency 1", branch:"A02", src:"Star + Plu:", ptype:"Medicare",   gw:"-",        mode:"person", epi:"I1J2K3L4",  type:"Recert",  init:"04/22/25", sub:"04/19/25", auth:"-",           sum:{r:"06",a:"-",d:"-",p:"-"},   pyrResp:"-",        followUp:"",         at:"none",      status:"pending_submission" },
   { key:"r9",  name:"Guy Hawkins",       mrn:"B6789012345685", mid:"30214786", agency:"Agency 1", branch:"A06", src:"Aetna Me.",   ptype:"Mcare Adv",  gw:"Carelon",  mode:"gear",   epi:"A3B4C5D6",  type:"Initial", init:"04/23/25", sub:"04/103/25",auth:"-",           sum:{r:"14",a:"-",d:"-",p:"14"},  pyrResp:"-",        followUp:"", at:"thumb",     status:"pending" },
   { key:"r10", name:"Jenny Wilson",      mrn:"B6789012345711", mid:"43242523", agency:"Agency 1", branch:"A03", src:"Humana",      ptype:"Commercial", gw:"Availity", mode:"gear",   epi:"M5N6O7P8",  type:"Addl.",   init:"04/24/25", sub:"04/01/25", auth:"A235037543",  sum:{r:"05",a:"05",d:"-",p:"-"},  pyrResp:"03/28/25", followUp:"", at:"thumb",     status:"denied" },
-  { key:"r11", name:"Kristin Watson",    mrn:"B6789012345801", mid:"20481123", agency:"Agency 1", branch:"A05", src:"Humana",      ptype:"Mcare Adv",  gw:"Availity", mode:"gear",   epi:"TY964257",  type:"Addl.",   init:"04/25/25", sub:"04/21/25", auth:"-",           sum:{r:"06",a:"06",d:"-",p:"-"},  pyrResp:"04/11/25", followUp:"", at:"warning",   status:"approved", atReason:"Unable to perform Update Auth Line and(or) Stage Complete" },
   { key:"r12", name:"Cody Fisher",       mrn:"B6789012345802", mid:"20481124", agency:"Agency 1", branch:"A01", src:"Humana",      ptype:"Mcare Adv",  gw:"Availity", mode:"gear",   epi:"E7F8G9H0",  type:"Addl.",   init:"04/26/25", sub:"04/19/25", auth:"A235031279",  sum:{r:"34",a:"34",d:"-",p:"-"},  pyrResp:"03/12/25", followUp:"", at:"thumb",     status:"approved" },
   { key:"r13", name:"Kathryn Murphy",    mrn:"B6789012345803", mid:"20481125", agency:"Agency 1", branch:"A04", src:"Anthem A",    ptype:"Medicare",   gw:"Carelon",  mode:"gear",   epi:"Y7Z8A9B0",  type:"Initial", init:"04/27/25", sub:"04/19/25", auth:"A235038713",  sum:{r:"21",a:"12",d:"09",p:"-"}, pyrResp:"03/11/25", followUp:"", at:"warning",   status:"partial", atReason:"Availity error message occurred preventing submission" },
   { key:"r14", name:"Devon Lane",        mrn:"B6789012345804", mid:"20481126", agency:"Agency 1", branch:"A06", src:"Aetna Me.",   ptype:"Mcare Adv",  gw:"Carelon",  mode:"gear",   epi:"A3B4C5D6",  type:"Initial", init:"04/28/25", sub:"04/103/25",auth:"-",           sum:{r:"14",a:"-",d:"-",p:"14"},  pyrResp:"-",        followUp:"", at:"thumb",     status:"pending" },
-  { key:"r15", name:"Dianne Russell",    mrn:"B6789012345805", mid:"20481127", agency:"Agency 1", branch:"A03", src:"Humana",      ptype:"Commercial", gw:"Availity", mode:"gear",   epi:"M5N6O7P8",  type:"Addl.",   init:"04/29/25", sub:"04/01/25", auth:"A235037543",  sum:{r:"05",a:"05",d:"-",p:"-"},  pyrResp:"03/28/25", followUp:"", at:"warning",   status:"denied", atReason:"Unable to select the desired location" },
   { key:"r16", name:"Arlene McCoy",      mrn:"B6789012345806", mid:"20481129", agency:"Agency 2", branch:"A02", src:"Aetna Me.",   ptype:"Mcare Adv",  gw:"Carelon",  mode:"gear",   epi:"Epi964256", type:"Re-cert", init:"04/30/25", sub:"04/25/25", auth:"Multiple",    sum:{r:"08",a:"08",d:"-",p:"-"},  pyrResp:"04/26/25", followUp:"", at:"thumb",     status:"approved" },
 ];
 // Expose the Auth Request rows so the Dashboard's Authorization charts can
@@ -2572,7 +2600,7 @@ function Prototype() {
 
   const syncDash = () => { if (section==="dashboard") return; const M={authorization:"auth",preclaims:"pcr",notifications:"notif",cdm:"cdm",docext:"docext",remits:"remits",rcd:"claim",assessments:"assess",audit_f2f:"audit",audit_prebill:"audit",eligibility:"elig"}; const k = section==="intake" ? (intakeSub===1?"intakePt":"referral") : (M[section]||"elig"); window.__v2LastDash = null; setDashTab(k); };
   const goHome = () => { setDetail(null); setEligDrawer(null); setAuthReasonFilter(null); syncDash(); setSection("dashboard"); setEligSub(0); };
-  const goSection = (k) => { setDetail(null); setEligAlert(null); setAuthReasonFilter(null); if(k==="dashboard") syncDash(); setSection(k); };
+  const goSection = (k) => { setDetail(null); setEligAlert(null); setAuthReasonFilter(null); if(k==="dashboard") syncDash(); if(k==="eligibility" && window.__demoVersion==="hchb") setEligSub(1); setSection(k); };
   React.useEffect(()=>{
     window.__openNotifDrawer = (r) => { window.__notifForDrawer = r; const noMrn = r && r.notifOption!=="Notification"; setEligInitAutoLog(false); setEligNotifOnly(!!noMrn); setEligTab("notif"); const pt = rowToPatient(r); if (noMrn && pt) { pt.mrn = r.mrn || "—"; pt.memberId = "—"; } setDrawerPatient(pt); setEligDrawer(/cameron/i.test(r&&r.name||"")?"cameron_williamson":"medicare_advantage"); };
     window.__openPreEligDrawer = (r) => { window.__preEligForDrawer = r; setEligInitAutoLog(false); setEligNotifOnly("elig"); setEligTab("elig"); setDrawerPatient(r ? { name:r.name, mrn:"—", memberId:r.policy || "—", payorType:r.plan, payorSource:r.plan, gateway:r.gw || undefined } : null); setEligDrawer(/cameron/i.test(r&&r.name||"")?"cameron_williamson":"medicare_advantage"); };
@@ -2605,7 +2633,7 @@ function Prototype() {
   if (detail) {
     return (
       <React.Fragment>
-      <div style={{minHeight:"100vh",background:"#fff",font:"400 14px/18px Roboto"}} data-screen-label="03 Patient Auth Detail">
+      <div style={{height:"100vh",overflowY:"auto",background:"#fff",font:"400 14px/18px Roboto"}} data-screen-label="03 Patient Auth Detail">
         <TopNav section="authorization" onSection={goSection} onLogo={goHome} />
         <PatientAuthDetail patient={detail.patient} onBack={()=>setDetail(null)} />
       </div>
@@ -2627,7 +2655,7 @@ function Prototype() {
       <TopNav section={section} onSection={goSection} onLogo={goHome} />
       {section==="dashboard" && (
         <DashboardView onPatient={()=>setDetail({ patient: authRows[0] })}
-          onAlertNav={(f)=>{ setEligAlert(f); setEligDrawer(null); setDetail(null); setSection("eligibility"); setEligSub(1); }}
+          onAlertNav={(f)=>{ if (f && f.review) window.__eligReviewOn = true; setEligAlert(f); setEligDrawer(null); setDetail(null); setSection("eligibility"); setEligSub(1); }}
           onAuthNav={(reasons)=>{ setDetail(null); setEligDrawer(null); setEligAlert(null);
             if(reasons && reasons.type==="followup"){
               setAuthFollowupFilter(true); setAuthReasonFilter(null); setSection("authorization"); setAuthSub(1);
@@ -2679,8 +2707,9 @@ function Prototype() {
             const isCameron = /cameron/.test(name);
             const isRobert  = /robert\s+fox/.test(name);
             const isLeslie  = /leslie/.test(name);
+            const isGuy     = /guy\s+hawkins/.test(name);
             setEligTab((row && row.__tab) || "elig"); setDrawerPatient(rowToPatient(row));
-            setEligDrawer(isCameron ? "cameron_williamson" : isRobert ? "robert_fox" : isLeslie ? "leslie_alexander" : "medicare_advantage");
+            setEligDrawer(isCameron ? "cameron_williamson" : isRobert ? "robert_fox" : isGuy ? "guy_hawkins" : isLeslie ? "leslie_alexander" : "medicare_advantage");
           }}
         />
       )}

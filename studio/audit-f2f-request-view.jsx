@@ -22,6 +22,7 @@ const F2F_COLS = [
   { key:"req", label:"F2F Requirements Met?", grid:"150px", align:"center" },
   { key:"details", label:"View Details", grid:"72px", align:"center" },
   { key:"reviewed", label:"Reviewed?", grid:"70px", align:"center" },
+  { key:"approved", label:"Approved?", grid:"74px", align:"center" },
 ];
 const F2F_GRID = F2F_COLS.map(c=>c.grid).join(" ");
 
@@ -40,6 +41,9 @@ const f2fRows = [
   { name:"Dolores Kemp", mrn:"B6100062245733", branch:"Bcode", refSrc:"Institution", soc:"08/04/25", trigger:"485", auditDate:"", encounter:"", due:"", remain:"", remainKind:"none", ehr:null, at:"inprogress", auditor:"E5 Agent", req:"485 Delayed" },
   { name:"Franklin Ames", mrn:"B6789012345902", branch:"Bcode", refSrc:"Community", soc:"08/06/25", trigger:"485", auditDate:"", encounter:"", due:"", remain:"", remainKind:"none", ehr:null, at:"incomplete", auditor:"E5 Agent", req:"485 Delayed" },
 ];
+const F2F_REMAIN_BUCKETS = [["1–3 days",1,3],["4–6 days",4,6],["7–10 days",7,10],["11–15 days",11,15],["16–20 days",16,20],["21–30 days",21,30],["31–40 days",31,40],["More than 40 days",41,1e9]];
+const F2F_REMAIN_OPTS = F2F_REMAIN_BUCKETS.map(b=>b[0]).concat(["Past Due","Closed"]);
+f2fRows.forEach(r=>{ const m = /(\d+)\s*day/i.exec(r.remain||""); const n = m ? +m[1] : null; const b = n==null ? null : F2F_REMAIN_BUCKETS.find(x=>n>=x[1]&&n<=x[2]); r.remainBucket = b ? b[0] : (/^past due$/i.test((r.remain||"").trim()) ? "Past Due" : /^closed$/i.test((r.remain||"").trim()) ? "Closed" : ""); });
 function f2fBizOf(r) { return r.req==="485 Delayed" ? "delayed" : r.req==="Met" ? "met" : r.req==="Not Met" ? "unmet" : "exception"; }
 function f2fKey(r) { return r.mrn+"|"+r.name+"|"+r.auditDate; }
 
@@ -120,7 +124,7 @@ function F2FExceptionTag() {
   return <span style={{display:"inline-flex",alignItems:"center",gap:5,border:"1px solid #f1d58a",borderRadius:5,padding:"5px 12px",font:"500 12px/16px Roboto",color:"#a37a06",background:"#FFF8E6"}}>Exception</span>;
 }
 
-const F2FTableRow = React.memo(function F2FTableRow({ r, onView, reviewed, onReviewed }) {
+const F2FTableRow = React.memo(function F2FTableRow({ r, onView, reviewed, onReviewed, approved, onApproved }) {
   const cell = (align)=>({ font:"500 12px/16px Roboto", color:"#333333", textAlign:align||"left", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" });
   const R = window.__resources||{};
   const atSrc = r.at==="complete" ? (R.atCompleted||"icons/at-completed.png") : r.at==="inprogress" ? (R.atInProgress||"icons/at-in-progress.png") : (R.atNeedsAttention||"icons/at-needs-attention.png");
@@ -158,18 +162,23 @@ const F2FTableRow = React.memo(function F2FTableRow({ r, onView, reviewed, onRev
           {reviewed && <span style={{color:"#fff",fontSize:11,lineHeight:1,fontWeight:700}}>✓</span>}
         </span>
       </div>
+      <div style={cell("center")}>
+        <span role="checkbox" aria-checked={!!approved} tabIndex={0} onClick={()=>onApproved&&onApproved()} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:16,height:16,border:`1px solid ${approved?"#2563eb":"#d8d8d8"}`,borderRadius:3,background:approved?"#2563eb":"#fff",cursor:"pointer"}}>
+          {approved && <span style={{color:"#fff",fontSize:11,lineHeight:1,fontWeight:700}}>✓</span>}
+        </span>
+      </div>
     </div>
   );
 });
 
-function F2FAuditTable({ rows, onView, reviewed, onReviewed }) {
+function F2FAuditTable({ rows, onView, reviewed, onReviewed, approved, onApproved }) {
   return (
     <div style={{padding:"0 24px 24px",overflowX:"auto"}}>
       <div style={{minWidth:1500}}>
         <div style={{display:"grid",gridTemplateColumns:F2F_GRID,alignItems:"center",background:"#f8fafc",borderBottom:"1px solid #e2e8f0",minHeight:48,padding:"4px 12px",gap:8,marginBottom:8}}>
           {F2F_COLS.map(c=>(
             <div key={c.key} style={{font:"500 11px/14px Roboto",color:"#64748b",display:"flex",alignItems:"center",justifyContent:c.align==="center"?"center":"flex-start",textAlign:c.align||"left",userSelect:"none",gap:2}}>
-              {!["details","reviewed","ehr","at","req"].includes(c.key) && <SortArrows active={false} dir="asc" />}
+              {!["details","reviewed","approved","ehr","at","req"].includes(c.key) && <SortArrows active={false} dir="asc" />}
               <span>{c.label}</span>
               {c.info && <InfoCircle />}
             </div>
@@ -178,7 +187,7 @@ function F2FAuditTable({ rows, onView, reviewed, onReviewed }) {
         <ScrollBody>
           {rows.length===0
             ? <div style={{padding:"48px 24px",textAlign:"center",font:"400 13px/18px Roboto",color:"#94a3b8",border:"1px solid #e2e8f0",borderRadius:6,background:"#fff"}}>No F2F audits match the current filters.</div>
-            : rows.map((r,i)=>(<F2FTableRow key={i} r={r} onView={onView} reviewed={!!reviewed[f2fKey(r)]} onReviewed={()=>onReviewed(f2fKey(r))} />))}
+            : rows.map((r,i)=>(<F2FTableRow key={i} r={r} onView={onView} reviewed={!!reviewed[f2fKey(r)]} onReviewed={()=>onReviewed(f2fKey(r))} approved={!!(approved||{})[f2fKey(r)]} onApproved={()=>onApproved&&onApproved(f2fKey(r))} />))}
           <div style={{padding:"16px 24px",font:"400 12px/16px Roboto",color:"#94a3b8",textAlign:"center"}}>End of list — {rows.length} of {f2fRows.length} patients shown</div>
         </ScrollBody>
       </div>
@@ -354,6 +363,7 @@ const F2F_FILTER_FIELDS = [
   { key:"refSrc",  label:"Referral Source" },
   { key:"trigger", label:"Audit Trigger" },
   { key:"auditor", label:"Auditor" },
+  { key:"remainBucket", label:"Days Remaining", options:F2F_REMAIN_OPTS },
 ];
 
 function F2FAuditRequestView({ review, onExitReview }) {
@@ -365,6 +375,7 @@ function F2FAuditRequestView({ review, onExitReview }) {
   const [searchQ, setSearchQ] = useF("");
   const [fieldFilters, setFieldFilters] = useF([]);
   const [reviewed, setReviewed] = useF({});
+  const [approved, setApproved] = useF({});
   const auditDates = React.useMemo(()=>[...new Set(f2fRows.map(r=>r.auditDate).filter(Boolean))], []);
   const [dateRange, setDateRange] = useF({ start:"06/01/25", end:"08/12/25" });
   const toTime = (d)=>{ const [m,dd,y] = d.split("/").map(Number); return new Date(2000+y, m-1, dd).getTime(); };
@@ -401,12 +412,12 @@ function F2FAuditRequestView({ review, onExitReview }) {
   let rows = statusScoped;
   if (sourceFilter && sourceFilter.status===statusFilter) rows = rows.filter(r=>sourceFilter.sources.includes(src(r)));
   if (atFilter) rows = rows.filter(r=>r.at===atMap[atFilter]);
-  if (review) rows = rows.filter(r=>f2fBizOf(r)!=="met" && !reviewed[f2fKey(r)]);
+  if (review) rows = rows.filter(r=>f2fBizOf(r)!=="met" && !(reviewed[f2fKey(r)] && approved[f2fKey(r)]));
 
   const chips = [];
   if (statusFilter) { const s=F2F_STATUS.find(x=>x.id===statusFilter); chips.push({ id:"status", label:`F2F Status: ${s?s.label:statusFilter}`, onRemove:()=>{ setStatusFilter(null); setSourceFilter(null); } }); }
   if (atFilter) { const l={ completed:"Completed", warning:"Needs Attention", inprogress:"In Progress" }; chips.push({ id:"at", label:`AT Status: ${l[atFilter]}`, onRemove:()=>setAtFilter(null) }); }
-  if (review) [{ id:"rv-unmet", label:"F2F Requirements: Not Met / Exception" },{ id:"rv-nr", label:"Reviewed : Not Reviewed" }].forEach(c=>chips.push({ ...c, onRemove:()=>onExitReview&&onExitReview() }));
+  if (review) [{ id:"rv-unmet", label:"F2F Requirements: Not Met / Exception" },{ id:"rv-nr", label:"Reviewed & Approved : Not Both Checked" }].forEach(c=>chips.push({ ...c, onRemove:()=>onExitReview&&onExitReview() }));
 
   return (
     <div style={{background:"#fff"}}>
@@ -422,7 +433,7 @@ function F2FAuditRequestView({ review, onExitReview }) {
       <div style={{padding:"8px 24px",display:"flex",justifyContent:"flex-end",position:"relative",top:-8}}>
         <PBAutomationStatus counts={counts} atFilter={atFilter} onFilter={setAtFilter} />
       </div>
-      <F2FAuditTable rows={rows} onView={setDrawerRow} reviewed={reviewed} onReviewed={(k)=>setReviewed(m=>({ ...m, [k]:!m[k] }))} />
+      <F2FAuditTable rows={rows} onView={setDrawerRow} reviewed={reviewed} onReviewed={(k)=>setReviewed(m=>({ ...m, [k]:!m[k] }))} approved={approved} onApproved={(k)=>setApproved(m=>({ ...m, [k]:!m[k] }))} />
       {drawerRow && <F2FDetailDrawer row={drawerRow} onClose={()=>setDrawerRow(null)} />}
     </div>
   );

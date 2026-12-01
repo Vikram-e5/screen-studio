@@ -335,6 +335,47 @@ const SAMPLE_PAYLOADS = {
   },
 };
 
+// Guy Hawkins — replicates Robert Fox's record (own identity), with Coverage-Level × Network columns,
+// plus Co Pay / Co-Insurance / Limitations / Payer Notes on every plan-benefit tier.
+(function(){
+  const g = JSON.parse(JSON.stringify(SAMPLE_PAYLOADS.robert_fox));
+  g.label = "Guy Hawkins — HumanaChoice (PPO)"; g.noTweaks = true;
+  const d = g.data;
+  d.patient = { ...d.patient, name:"Guy Hawkins", mrn:"L700093345918", memberId:"30214786", movePayor:true };
+  d.planResponse = { ...d.planResponse, patientName:"Guy Hawkins", memberId:"30214786" };
+  const lvl = (c) => /^(Individual|Family|Self|Dependent)/.test(c) ? c : "Individual · " + c;
+  d.benefits.forEach(b => { if (b.columns) b.columns = b.columns.map(lvl); });
+  const hos = d.benefits.find(b => b.name === "Hospice");
+  if (hos) { hos.columns = ["Individual · In-Network","Individual · Out-of-Network"]; hos.fields = { auth_required:[false,true], copay:["$0 / visit","$30 / visit"], co_insurance:["0%","20%"], visit_limit:[90,45], visits_used:[10,0], payer_notes:["Hospice election statement required.", "Out-of-network hospice needs prior approval."], prior_auth_phone:["1-800-457-4708","1-800-457-4720"] }; }
+  const dme = d.benefits.find(b => b.name === "Durable Medical Equipment");
+  if (dme) dme.fields = { ...dme.fields, copay:["$0","$75"], prior_auth_phone:["1-800-457-4708","1-800-457-4720"], network_note:["Prior auth required for items over $500","Prior auth required for all items"] };
+  const hh = d.benefits.find(b => b.name === "Home Health");
+  if (hh) { hh.fields.payer_notes = ["Homebound status and face-to-face note required.", "Out-of-network visits need a referral on file."]; hh.fields.network_note = ["In-network agency — contracted rate applies.", "Out-of-network — cost share doubles; balance billing possible."]; hh.fields.prior_auth_phone = ["1-800-457-4708", "1-800-457-4720"]; }
+  const sn = d.benefits.find(b => b.name === "Skilled Nursing");
+  if (sn) { sn.fields.payer_notes = ["Days 21–100 follow a daily copay.", "Benefit period resets after 60 days out of facility."]; sn.fields.prior_auth_phone = ["1-800-457-4708", "1-800-457-4720"]; }
+  const nt = (b, cp, ci) => { b.fields.copay_note = cp; b.fields.co_insurance_note = ci; };
+  d.benefits.forEach(b => {
+    if (!b.columns || !b.fields.copay) return;
+    b.fields.copay = b.fields.copay.map(v => typeof v === "string" ? v.replace(/\s*\/\s*visit/i, "") : v);
+    nt(b, b.columns.map(c => /Out[- ]of[- ]Network/i.test(c) ? "Higher copay applies per visit." : "Standard in-network copay."), b.columns.map(c => /Out[- ]of[- ]Network/i.test(c) ? "Member pays balance over allowed amount." : "Applies after deductible is met."));
+  });
+  const ex = [
+    { copay:"$0", coIns:"20%", lim:"60 Visits / Year", cn:"No copay for in-network home health.", in:"Applies after deductible is met.", ln:"Visits beyond 60 need medical-necessity review." },
+    { copay:"$45", coIns:"40%", lim:"30 Visits / Year", cn:"Copay applies to each visit.", in:"Member also pays balance over allowed amount.", ln:"Combined with in-network visit count." },
+    { copay:"$0", coIns:"20%", lim:"60 Visits / Year", cn:"Family tier shares the individual copay rule.", in:"Applies after family deductible.", ln:"Counted per member." },
+    { copay:"$45", coIns:"40%", lim:"30 Visits / Year", cn:"Copay applies to each visit.", in:"Member also pays balance over allowed amount.", ln:"Counted per member." },
+  ];
+  // Asymmetric tiers: not every Coverage Level × Network carries the same benefits.
+  d.tiers.forEach((t,i) => { const e = ex[i];
+    if (i===0) Object.assign(t, { copay:e.copay, coInsurance:e.coIns, copayNote:e.cn, coInsNote:e.in });
+    else if (i===1) Object.assign(t, { copay:e.copay, coInsurance:e.coIns, limitations:e.lim, copayNote:e.cn, coInsNote:e.in, limitNote:e.ln });
+    else if (i===3) Object.assign(t, { coInsurance:e.coIns, coInsNote:e.in });
+  });
+  const pt = d.benefits.find(b => /Physical/.test(b.name));
+  if (pt) { pt.fields.copay[2] = null; pt.fields.co_insurance[2] = null; pt.fields.visit_limit[2] = null; pt.fields.visits_used[2] = null; }
+  SAMPLE_PAYLOADS.guy_hawkins = g;
+})();
+
 const COLORS = {
   textPri:"#1F2530", textBody:"#3A424A", textMute:"#6A717D", textFaint:"#8D949D",
   border:"#E8E9EA", divider:"#EEF0F3", blue:"#2F6FED", teal:"#276966",
@@ -377,6 +418,7 @@ function PatientHeader({ patient, plan, onClose, slim, alignBottom }) {
     { key:"gateway",      label:"Gateway",                    value:patient.gateway },
     { key:"startOfCare",  label:"Start of Care",              value:patient.startOfCare },
   ].filter(f => isPresent(f.value))
+   .filter(f => !patient.movePayor || !["memberId","relationship","payorName","payorSource","payorType","gateway","startOfCare"].includes(f.key))
    .filter(f => !slim || ["mrn","memberId","startOfCare"].includes(f.key));
 
   return (
@@ -482,6 +524,7 @@ function getPlanCardVariant(payloadKey){
 }
 
 function TierCardDefault({ tier }) {
+  const hasDetails = isPresent(tier.copay) || isPresent(tier.coInsurance) || isPresent(tier.limitations);
   const accent = tierAccent(tier.name);
   const parts = (tier.name || "").split(" · ");
   const primary = parts[0] || "";
@@ -517,6 +560,7 @@ function TierCardDefault({ tier }) {
       borderRadius:12,
       padding:"20px 24px",
       background:"#fff",
+      alignSelf:"start",
       boxShadow:"0 1px 2px rgba(15,23,42,0.04), 0 2px 8px rgba(15,23,42,0.06)",
       transition:"box-shadow 0.15s ease, transform 0.15s ease",
     }}>
@@ -528,6 +572,17 @@ function TierCardDefault({ tier }) {
         <Metric label="Deductible Remaining"     total={tier.deductible && tier.deductible.total} used={tier.deductible && tier.deductible.used} remaining={tier.deductible && tier.deductible.remaining} />
         <Metric label="Out-of-Pocket Remaining" total={tier.oop && tier.oop.total}                used={tier.oop && tier.oop.used}                remaining={tier.oop && tier.oop.remaining} />
       </div>
+      {hasDetails && (
+        <div style={{display:"grid",gridTemplateColumns:`repeat(${[tier.copay,tier.coInsurance,tier.limitations].filter(isPresent).length}, minmax(0,1fr))`,gap:"20px 28px",marginTop:20,paddingTop:18,borderTop:"1px solid #f1f5f9"}}>
+          {[["Co Pay", tier.copay, "Visits", tier.copayNote], ["Co-Insurance", tier.coInsurance, "Visits", tier.coInsNote], ["Limitations", tier.limitations, null, tier.limitNote]].filter(r => isPresent(r[1])).map(([l,v,suf,note],i)=>(
+            <div key={l} style={{minWidth:0}}>
+              <div style={{font:"600 10px/14px Roboto",color:"#94a3b8",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:5}}>{l}</div>
+              <div style={{font:"600 24px/1 Roboto",color:"#0f172a",marginBottom:3}}>{v}{suf && <span style={{font:"400 12px/16px Roboto",color:"#94a3b8",marginLeft:6}}>{suf}</span>}</div>
+              {isPresent(note) && <div style={{font:"400 12px/16px Roboto",color:"#94a3b8"}}>Payer Notes: {note}</div>}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -756,7 +811,7 @@ const FIELD_LABELS = {
   days_limit:"Days Limit", days_used:"Days Used",
   session_limit:"Session Limit", sessions_used:"Sessions Used",
   service_deductible:"Service Deductibles",
-  prior_auth_phone:"Prior Auth Phone", network_note:"Network Note",
+  prior_auth_phone:"Prior Auth Phone", network_note:"Network Note", payer_notes:"Payer Notes", limitations:"Limitations",
   // Additional coverage + PCP info
   plan_name:"Plan Name",
   payor_id:"Payor ID",
@@ -1173,6 +1228,72 @@ function BenefitContentC({ fields, columns }) {
     const v = fields[k];
     return Array.isArray(v) ? v.length>0 : (isPresent(v) || v===false);
   });
+  if (matrix) {
+    const noteKeys = ["prior_auth_phone","network_note","payer_notes"];
+    const pairs = { visit_limit:["Visit Limit","visits_used"], days_limit:["Days Limit","days_used"], session_limit:["Session Limit","sessions_used"] };
+    const usedKeys = Object.values(pairs).map(p=>p[1]);
+    const metricKeys = keys.filter(k => !noteKeys.includes(k) && !usedKeys.includes(k) && !/_note$/.test(k) && k !== "service_deductible" && k !== "auth_required");
+    const suffix = { copay:"Visits", co_insurance:"Visits" };
+    const at = (k, ci) => { const v = fields[k]; return Array.isArray(v) ? v[ci] : v; };
+    const Lbl = ({children}) => <div style={{font:"600 10px/14px Roboto",color:"#94a3b8",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:5}}>{children}</div>;
+    return (
+      <div style={{display:"flex",flexWrap:"wrap",gap:16,padding:"16px 18px",borderTop:"1px solid #f1f5f9"}}>
+        {columns.map((c,ci)=>{
+          const oon = /Out[- ]of[- ]Network/i.test(c);
+          const accent = oon ? "#94a3b8" : "#2563eb";
+          const parts = c.split(" · ");
+          const ded = Array.isArray(fields.service_deductible) ? fields.service_deductible[ci] : null;
+          const dpct = ded ? pctSafe(ded.used, ded.total) : null;
+          const notes = noteKeys.filter(k => isPresent(at(k,ci)));
+          return (
+            <div key={ci} style={{flex:"1 1 340px",minWidth:300,alignSelf:"flex-start",borderRadius:12,padding:"18px 22px",background:"#fff",boxShadow:"0 1px 2px rgba(15,23,42,0.04), 0 2px 8px rgba(15,23,42,0.06)",display:"flex",flexDirection:"column",gap:16}}>
+              <div style={{display:"flex",alignItems:"center",gap:6,flexWrap:"wrap"}}>
+                {parts.length>1 && <span style={{font:"500 11px/16px Roboto",padding:"2px 10px",borderRadius:20,background:"#f5f3ff",color:"#6d28d9",border:"1px solid #ddd6fe"}}>{parts[0]}</span>}
+                <span style={{font:"500 11px/16px Roboto",padding:"2px 10px",borderRadius:20,background:oon?"#f1f5f9":"#eff6ff",color:oon?"#64748b":"#1d4ed8",border:`1px solid ${oon?"#e2e8f0":"#bfdbfe"}`}}>{parts[parts.length-1]}</span>
+                {fields.auth_required !== undefined && <span style={{marginLeft:"auto",display:"inline-flex",alignItems:"center",gap:6,font:"400 11px/16px Roboto",color:"#94a3b8"}}>Auth Required {renderCellValue("auth_required", at("auth_required",ci), fields, ci)}</span>}
+              </div>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(120px, 1fr))",gap:"18px 28px"}}>
+                {ded && (
+                  <div>
+                    <Lbl>Deductible Remaining</Lbl>
+                    <div style={{font:"600 24px/1 Roboto",color:"#0f172a",marginBottom:3}}>{fmtMoney(ded.remaining)}</div>
+                    <div style={{font:"400 12px/16px Roboto",color:"#94a3b8",marginBottom:8}}>{fmtMoney(ded.used)} of {fmtMoney(ded.total)}</div>
+                    {dpct!==null && <div style={{height:3,background:"#f1f5f9",borderRadius:2,overflow:"hidden"}}><div style={{width:`${dpct}%`,height:"100%",background:accent,borderRadius:2}}></div></div>}
+                  </div>
+                )}
+                {metricKeys.map(k=>{
+                  const val = at(k,ci);
+                  if (!isPresent(val) && val!==false) return null;
+                  const pr = pairs[k];
+                  const used = pr ? at(pr[1],ci) : null;
+                  const label = pr ? pr[0] : (FIELD_LABELS[k]||k);
+                  const isTxt = typeof val === "string" && val.length > 14;
+                  return (
+                    <div key={k}>
+                      <Lbl>{label}</Lbl>
+                      <div style={{font:isTxt?"600 15px/22px Roboto":"600 24px/1 Roboto",color:"#0f172a",marginBottom:3}}>{val}{suffix[k] && !isTxt && <span style={{font:"400 12px/16px Roboto",color:"#94a3b8",marginLeft:6}}>{suffix[k]}</span>}</div>
+                      {isPresent(used) && <div style={{font:"400 12px/16px Roboto",color:"#94a3b8"}}>{used} used</div>}
+                      {isPresent(at(k+"_note",ci)) && <div style={{font:"400 12px/16px Roboto",color:"#94a3b8"}}>Payer Notes: {at(k+"_note",ci)}</div>}
+                    </div>
+                  );
+                })}
+              </div>
+              {notes.length>0 && (
+                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(120px, 1fr))",gap:"18px 28px",borderTop:"1px solid #f1f5f9",paddingTop:16}}>
+                  {notes.map(k=>(
+                    <div key={k} style={{minWidth:0}}>
+                      <Lbl>{FIELD_LABELS[k]||k}</Lbl>
+                      <div style={{font:"600 15px/22px Roboto",color:k==="prior_auth_phone"?"#2563eb":"#0f172a"}}>{at(k,ci)}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
   return (
     <div style={{display:"flex",flexWrap:"wrap",gap:10,padding:"14px 18px",borderTop:"1px solid #f1f5f9"}}>
       {keys.map(k=>{
@@ -1459,6 +1580,18 @@ function PlanVerificationCard({ plan, response }) {
             </div>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+function PayorDetailsCard({ patient }) {
+  const f = [["Payor Name",patient.payorName],["Payor Source",patient.payorSource],["Payor Type",patient.payorType||patient.planType],["Gateway",patient.gateway],["Start of Care",patient.startOfCare]].filter(x=>isPresent(x[1]));
+  return (
+    <div style={{marginTop:18}}>
+      <div style={{font:"500 14px/18px Roboto",color:COLORS.textPri,marginBottom:10,padding:"0 4px"}}>Payor Details</div>
+      <div style={{borderRadius:8,padding:"20px clamp(16px, 2vw, 28px)",background:"#fff",boxShadow:"0 1px 2px rgba(15,23,42,0.04), 0 2px 8px rgba(15,23,42,0.06)",display:"flex",flexWrap:"wrap",gap:"12px 40px"}}>
+        {f.map(([l,v])=>(<div key={l} style={{minWidth:0}}><div style={{font:"400 11px/14px Roboto",color:COLORS.textMute}}>{l}</div><div style={{font:"500 13px/16px Roboto",color:COLORS.textPri,marginTop:2}}>{v}</div></div>))}
       </div>
     </div>
   );
@@ -1833,8 +1966,9 @@ function PlanBenefitsEmptyState() {
 }
 
 function EligibilityInfo({ data, payloadKey, onPayloadChange }) {
+  const noTweaks = !!(SAMPLE_PAYLOADS[payloadKey] && SAMPLE_PAYLOADS[payloadKey].noTweaks);
   const defaultBenefitLayout = payloadKey === "commercial_ppo" ? "B"
-                              : payloadKey === "medicaid"       ? "C"
+                              : (payloadKey === "medicaid" || noTweaks) ? "C"
                               : "A";
   const [planTweaks, setPlanTweaks] = useED({ style:"default", data:"default", count:"default" });
   const [benefitTweak, setBenefitTweak] = useED("default");
@@ -1851,6 +1985,7 @@ function EligibilityInfo({ data, payloadKey, onPayloadChange }) {
       <PlanSelectorRow plan={data.plan} payloadKey={payloadKey} onPayloadChange={onPayloadChange} />
       <PlanVerificationCard plan={data.plan} response={data.planResponse} />
       <PatientDetailsCard response={data.planResponse} />
+      {data.patient && data.patient.movePayor && <PayorDetailsCard patient={data.patient} />}
 
       {data.alerts && data.alerts.length>0 && (
         <div style={{marginTop:24}}>
@@ -1858,24 +1993,28 @@ function EligibilityInfo({ data, payloadKey, onPayloadChange }) {
         </div>
       )}
 
-      <PlanBenefitsPreviewHeader
+      {noTweaks
+        ? <SectionTitle mt="28px">Plan Benefits</SectionTitle>
+        : <PlanBenefitsPreviewHeader
         title="Plan Benefits"
         tweaks={planTweaks}
         onTweaks={setPlanTweaks}
-      />
+      />}
       {tiersToShow.length === 0
         ? <PlanBenefitsEmptyState />
         : <TierGrid tiers={tiersToShow} variant={tierVariant} />}
 
       {data.benefits && data.benefits.length>0 && (
         <React.Fragment>
-          <PreviewHeader
+          {noTweaks
+            ? <SectionTitle mt="32px">Service Benefits</SectionTitle>
+            : <PreviewHeader
             title="Service Benefits"
             tweak={benefitTweak}
             options={SERVICE_BENEFITS_TWEAK_OPTIONS}
             onTweak={setBenefitTweak}
             mt={32}
-          />
+          />}
           <BenefitsList benefits={data.benefits} layout={effectiveBenefitLayout} />
         </React.Fragment>
       )}
@@ -3060,7 +3199,7 @@ function EligibilityDetailContainer({ initialKey="medicare_advantage", onClose, 
       payloadKey={key}
       onPayloadChange={setKey}
       initialTab={initialTab}
-      useV2={initialKey !== "robert_fox"}
+      useV2={initialKey !== "robert_fox" && initialKey !== "guy_hawkins"}
       isPending={isPending}
       onEditDetails={onEditDetails}
       initialShowAutoLog={initialShowAutoLog}

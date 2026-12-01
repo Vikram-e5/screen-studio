@@ -2,7 +2,7 @@
 // Mirrors PatientAuthSummaryView exactly: PASSummaryStrip-style cards,
 // ARVFilterBarChips, ARVSortArrows, ARVATIcon, ScrollBody.
 
-const ERV_AL_ROWS = [
+const ERV_AL_ROWS_ALL = [
   { ref:"REF0320240451",  wf:"Eligibility - Obtain Insurance Verification", stage:"Module Name", agency:"Agency 1", name:"Marvin Mckinney",   mrn:"B6100062245601", memId:"11521357", src:"Aetna Medicare G..", gw:"Carelon",  st:"01/15/25 09:39 PM", et:"01/15/25 09:39 PM", at:"thumb",     dk:"medicare_advantage" },
   { ref:"REFA052217621",  wf:"Eligibility - Obtain Insurance Verification", stage:"Module Name", agency:"Agency 1", name:"Esther Howard",     mrn:"B6789012345678", memId:"55493027", src:"Humanaochoice",     gw:"Availity", st:"01/15/25 09:39 PM", et:"01/15/25 09:39 PM", at:"thumb",     dk:"medicare_advantage" },
   { ref:"REFA051142389",  wf:"Eligibility - Obtain Insurance Verification", stage:"Module Name", agency:"Agency 1", name:"Wade Warren",       mrn:"B6789012345685", memId:"49625034", src:"UHC - HMO plan",    gw:"UHC",      st:"01/15/25 09:39 PM", et:"01/15/25 09:39 PM", at:"thumb",     dk:"medicare_advantage" },
@@ -113,7 +113,15 @@ function ERVALRow({ row, onRefClick }) {
   );
 }
 
-function ERVAutomationLogView({ onRefClick, initialSearch }) {
+const ERV_AL_VARIANTS = {
+  batch:        { title:"Batch View",               sub:"Transaction Status of Eligibility Batch Workflows",    wf:"Eligibility - Batch File Processing", pick:(r,i)=>i%2===0, ref:(r)=>"BATCH"+r.ref.slice(-6) },
+  verification: { title:"Eligibility Verification", sub:"Transaction Status of Eligibility Workflows",           wf:null, pick:()=>true },
+  hospice:      { title:"HO Intake",                sub:"Transaction Status of Hospice Intake Eligibility Workflows", wf:"Eligibility - HO Intake Verification", pick:(r,i)=>i%3===1 },
+  alert:        { title:"Alert Adjudication",       sub:"Transaction Status of Eligibility Alert Adjudication Workflows", wf:"Eligibility - Alert Adjudication", pick:(r,i)=>r.at==="warning"||i%4===0 },
+};
+function ERVAutomationLogView({ onRefClick, initialSearch, variant }) {
+  const V = ERV_AL_VARIANTS[variant];
+  const ERV_AL_ROWS = React.useMemo(()=> V ? ERV_AL_ROWS_ALL.filter((r,i)=>V.pick(r,i)).map(r=>({ ...r, wf:V.wf||r.wf, ref:V.ref?V.ref(r):r.ref })) : ERV_AL_ROWS_ALL, [variant]);
   const [cardFilter, setCardFilter] = React.useState(null);
   const [searchQ, setSearchQ] = React.useState(initialSearch || "");
   React.useEffect(()=>{ if (initialSearch) setSearchQ(initialSearch); }, [initialSearch]);
@@ -141,8 +149,8 @@ function ERVAutomationLogView({ onRefClick, initialSearch }) {
       <div style={{padding:"20px 32px 0"}}>
         <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:24,flexWrap:"wrap",marginBottom:12}}>
           <div>
-            <div style={{font:"600 18px/24px Roboto",color:"#0f172a"}}>Automation Log</div>
-            <div style={{font:"400 13px/18px Roboto",color:"#3A424A",marginTop:8}}>Transaction Status of Eligibility Workflows</div>
+            <div style={{font:"600 18px/24px Roboto",color:"#0f172a"}}>{V ? V.title : "Automation Log"}</div>
+            <div style={{font:"400 13px/18px Roboto",color:"#3A424A",marginTop:8}}>{V ? V.sub : "Transaction Status of Eligibility Workflows"}</div>
           </div>
           <ERVALSummaryStrip rows={filtered} activeCard={cardFilter} onPick={setCardFilter} />
         </div>

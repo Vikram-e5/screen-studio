@@ -38,7 +38,7 @@ function ialPreVal(fail) { return { ok:!fail, checks:[["Episode ID",true],["Pati
 function ialRows(tab) {
   const ier = window.IER_ROWS || [], ipt = window.IPT_ROWS || [];
   if (tab === "ereferral") return ier.map((r,i)=>{ const m = ipt.find(x=>x.name===r.name)||{}; const st = r.refDate+" 09:12 AM"; return { ref:"IER"+String(i+1).padStart(9,"0"), src:"ereferral", srcLabel:"E-referral", agency:r.agency||m.agency||"Agency 1", wf:ialWorkflowFor("ereferral",r), stage:ialStageFor("ereferral",r), name:r.name, branch:r.branch, refId:r.refId, atGroup:r.atGroup, atReason:r.atReason, episodeId:m.episodeId||r.episodeId||("EP"+String(70412+i*13)), patientId:m.patientId||r.patientId||String(4002210+i*17), sparcId:m.sparcId||("SPC"+String(208310+i*23)), pre:ialPreVal(r.resp==="ineligible"||r.resp==="exception"), queued:ialMinus(st, 4+(i%3)*3), st, et:r.at==="hourglass"?"—":r.refDate+" 09:41 AM", at:r.at }; }).map(x=>{ const end = x.et!=="—" ? x.et : x.st.slice(0,8)+" 09:45 AM"; return { ...x, retryElapsed: ialElapsed(x.st, end), elapsed: ialElapsed(x.queued, end) }; });
-  return ipt.map((r,i)=>{ const st="04/16/25 08:30 AM"; return { ref:"IPT"+String(i+1).padStart(9,"0"), src:"patientintake", srcLabel:"Patient Intake", agency:r.agency, wf:ialWorkflowFor("patientintake",r), stage:ialStageFor("patientintake",r), name:r.name, branch:r.branch, atGroup:r.atGroup, atReason:r.atReason, episodeId:r.episodeId, patientId:r.patientId, sparcId:r.sparcId, pre:ialPreVal(r.preVal==="No"), queued:ialMinus(st, 5+(i%4)*4), st, et:r.at==="hourglass"?"—":"04/16/25 08:58 AM", at:r.at }; }).map(x=>({ ...x, elapsed: ialElapsed(x.queued, x.et!=="—" ? x.et : "04/16/25 09:45 AM") }));
+  return ipt.map((r,i)=>{ const st="04/16/25 08:30 AM"; return { ref:"IPT"+String(i+1).padStart(9,"0"), src:"patientintake", srcLabel:"Patient Intake", agency:r.agency, wf:ialWorkflowFor("patientintake",r), stage:ialStageFor("patientintake",r), name:r.name, branch:r.branch, atGroup:r.atGroup, atReason:r.atReason, episodeId:r.episodeId, patientId:r.patientId, sparcId:r.sparcId, pre:ialPreVal(r.preVal==="No"), queued:ialMinus(st, 5+(i%4)*4), st, et:r.at==="hourglass"?"—":"04/16/25 08:58 AM", at:r.at }; }).map(x=>{ const end = x.et!=="—" ? x.et : "04/16/25 09:45 AM"; return { ...x, retryElapsed: ialElapsed(x.st, end), elapsed: ialElapsed(x.queued, end) }; });
 }
 const IAL_ROWS = ialRows("patientintake");
 if (typeof window !== "undefined") window.IAL_ROWS = IAL_ROWS;
@@ -67,8 +67,9 @@ const IAL_COLS = [
   { key:"name",   label:"Patient Name",  w:"150px", sort:true },
   { key:"episodeId",label:"Episode ID",  w:"100px", sort:true },
   { key:"patientId",label:"Patient ID",  w:"90px",  sort:true },
-  { key:"queued", label:"Queue Added Time", w:"140px", sort:true, freeze:674 },
-  { key:"elapsed", label:"Elapsed Time since Transaction Arrived Date", w:"300px", sort:true, freeze:368 },
+  { key:"queued", label:"Queue Added Time", w:"140px", sort:true, freeze:660 },
+  { key:"retryElapsed", label:"Elapsed Time since Last Update", w:"130px", sort:true, wrap:true, freeze:524 },
+  { key:"elapsed", label:"Elapsed Time since Transaction Arrived Date", w:"150px", sort:true, wrap:true, freeze:368 },
   { key:"st",     label:"Start Time",    w:"140px", sort:true, freeze:222 },
   { key:"et",     label:"End Time",      w:"140px", sort:true, freeze:76 },
   { key:"at",     label:"AT Status",     w:"70px",  sort:false, align:"center", freeze:0 },
@@ -79,8 +80,8 @@ const IAL_EREF_COLS = [
   { key:"stage",  label:"Current Stage", w:"minmax(220px,1.8fr)", sort:true },
   { key:"name",   label:"Patient Name",  w:"minmax(130px,1.3fr)", sort:true },
   { key:"refId",  label:"Referral ID",   w:"minmax(110px,1.1fr)", sort:true },
-  { key:"retryElapsed", label:"Elapsed Time since Last Retry", w:"minmax(120px,1fr)", sort:true, wrap:true },
-  { key:"elapsed", label:"Elapsed Time since Transaction Arrived Time", w:"minmax(150px,1.1fr)", sort:true, wrap:true },
+  { key:"retryElapsed", label:"Elapsed Time since Last Update", w:"minmax(120px,1fr)", sort:true, wrap:true },
+  { key:"elapsed", label:"Elapsed Time since Transaction Arrived Date", w:"minmax(150px,1.1fr)", sort:true, wrap:true },
   { key:"st",     label:"Start Time",    w:"minmax(130px,1.2fr)", sort:true },
   { key:"et",     label:"End Time",      w:"minmax(130px,1.2fr)", sort:true },
   { key:"at",     label:"AT Status",     w:"70px",                sort:false, align:"center" },

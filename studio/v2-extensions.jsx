@@ -1149,7 +1149,7 @@ window.DashboardBand = function DashboardBandV2({ active, onTab, subtitle }) {
   const [eligOpen, setEligOpen] = useS(false);
   const eligRef = R.useRef(null);
   useE(() => { if (!eligOpen) return; const h = (e) => { if (eligRef.current && !eligRef.current.contains(e.target)) setEligOpen(false); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, [eligOpen]);
-  const SUBV = [...((typeof ELIG_SUBVIEWS !== "undefined" && ELIG_SUBVIEWS) || [["elig","Eligibility"]]), ["preElig","Pre-Eligibility"]];
+  const SUBV = (typeof ELIG_SUBVIEWS !== "undefined" && ELIG_SUBVIEWS) || [["elig","Commercial Eligibility"],["eligAlert","Medicare Alerts"],["eligHO","HO Intake"]];
   const eligSub = SUBV.find(x => x[0] === active);
   const go = (k) => { if ((V2_TABS.has(k) || V2_TABS.has(active)) && window.__v2SetDashTab) window.__v2SetDashTab(k); else onTab(k); };
   const tabs = [
