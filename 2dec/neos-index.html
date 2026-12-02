@@ -8278,7 +8278,7 @@ function PreBillAuditSection({ sub, onSub }) {
   const [openRow, setOpenRow] = useF(null);
   return (
     <div>
-      <SectionBand title="Pre-Bill Audit Center" subTabs={subTabs} activeSub={sub||0} onSub={onSub} showReview={true} review={review} onReview={()=>setReview(v=>!v)} />
+      <SectionBand title="Pre-Bill Center Audit" subTabs={subTabs} activeSub={sub||0} onSub={onSub} showReview={true} review={review} onReview={()=>setReview(v=>!v)} />
       {(sub||0)===0
         ? <PreBillRequestView review={review} onExitReview={()=>setReview(false)} onOpenLog={(name)=>{ setLogFocusName(name); onSub(1); }} openRow={openRow} onOpenRowConsumed={()=>setOpenRow(null)} />
         : <PBCenterAutomationLogView rows={pbRows} initialSearch={logFocusName} onOpenRow={(r)=>{ setOpenRow({ ...r, _focusAutoLog:true }); onSub(0); }} />}
