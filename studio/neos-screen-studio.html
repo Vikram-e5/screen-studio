@@ -553,8 +553,10 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
               <button onClick="{{ acc_git }}" aria-expanded="{{ accOpen_git }}" style="display:flex;align-items:center;gap:8px;width:100%;background:#fff;border:none;border-top:1px solid #EEF0F3;padding:12px 16px;cursor:pointer;text-align:left" style-hover="background:#F7F9FC"><span style="display:inline-flex;transition:transform .15s;transform:{{ accChev_git }};color:#6A717D;font-size:9px;width:10px;flex:none">▶</span><span style="font:500 13px Roboto;color:#1C2D42">GitHub</span><span style="font:400 11px Roboto;color:#8C939D;margin-left:auto;white-space:nowrap">Push source files</span></button>
               <sc-if value="{{ accOpen_git }}" hint-placeholder-val="{{ false }}"><div style="border-top:1px solid #EEF0F3;padding:12px 16px 14px;display:flex;flex-direction:column;gap:6px;background:#FAFBFC">
               <button onClick="{{ pushSource }}" style="align-self:flex-start;background:#1677FF;color:#fff;border:1px solid #1677FF;border-radius:4px;padding:7px 14px;font:500 12px Roboto;cursor:pointer">{{ srcBtnLabel }}</button>
-              <div style="font:400 11px/16px Roboto;color:#6A717D">Pushes every project file to Vikram-e5/screen-studio under source-files/&lt;date&gt;/&lt;serial&gt;. After the first push you can update the same folder or start a new one.</div>
-              <sc-if value="{{ hasStudioMsg }}" hint-placeholder-val="{{ false }}"><div style="font:400 12px/17px Roboto;color:{{ studioMsgColor }};word-break:break-word">{{ studioMsg }}</div></sc-if>
+              <div style="font:400 11px/16px Roboto;color:#6A717D">Pushes every project file to {{ pagesRepo }} under source-files/&lt;date&gt;/&lt;serial&gt;. After the first push you can update the same folder or start a new one.</div>
+              <sc-if value="{{ isAdminUser }}" hint-placeholder-val="{{ false }}"><button onClick="{{ pushFull }}" style="align-self:flex-start;background:#fff;color:#1677FF;border:1px solid #1677FF;border-radius:4px;padding:7px 14px;font:500 12px Roboto;cursor:pointer" style-hover="background:#E6F4FF">Push everything (full account)</button>
+              <div style="font:400 11px/16px Roboto;color:#6A717D">Pushes Screen Studio, every project and its assets, the project list and users to the root of {{ pagesRepo }} as raw files with their original names. Existing files are overwritten.</div><sc-if value="{{ hasFullUrl }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;border:1px solid #E8E9EA;border-radius:4px;padding:6px 8px;background:#F7F9FC"><a href="{{ fullUrl }}" target="_blank" rel="noopener" style="flex:1;min-width:0;font:400 11px/15px Menlo,Consolas,monospace;color:#1677FF;text-decoration:none;word-break:break-all">{{ fullUrl }}</a><button onClick="{{ copyFullUrl }}" style="flex:none;background:#fff;border:1px solid #D8D8D8;border-radius:4px;padding:3px 10px;font:500 12px Roboto;color:#3A424A;cursor:pointer">{{ fullCopyLabel }}</button></div></sc-if></sc-if>
+              <sc-if value="{{ hasStudioMsg }}" hint-placeholder-val="{{ false }}"><div style="font:400 12px/17px Roboto;color:{{ studioMsgColor }};word-break:break-word">{{ studioMsg }}</div></sc-if><sc-if value="{{ hasSrcUrl }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;border:1px solid #E8E9EA;border-radius:4px;padding:6px 8px;background:#F7F9FC"><a href="{{ srcUrl }}" target="_blank" rel="noopener" style="flex:1;min-width:0;font:400 11px/15px Menlo,Consolas,monospace;color:#1677FF;text-decoration:none;word-break:break-all">{{ srcUrl }}</a><button onClick="{{ copySrcUrl }}" style="flex:none;background:#fff;border:1px solid #D8D8D8;border-radius:4px;padding:3px 10px;font:500 12px Roboto;color:#3A424A;cursor:pointer">{{ srcCopyLabel }}</button></div></sc-if>
             </div></sc-if></div></sc-if>
           </div>
         </sc-if>
@@ -742,13 +744,14 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
             <sc-if value="{{ stgTab_git }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:16px"><div style="font:500 16px Roboto;color:#1C2D42;margin-bottom:4px">Git</div>            <div style="display:flex;flex-direction:column;gap:2px">
               <div style="font:500 14px Roboto;color:#1C2D42">Save to GitHub</div>
               <div style="font:400 12px/17px Roboto;color:#6A717D">Each version becomes a commit on a separate work branch, never directly on the base branch. Open a pull request when you're ready to merge.</div>
-              <a href="https://vikram-e5.github.io/screen-studio/studio/neos-screen-studio.html" target="_blank" rel="noopener" style="margin-top:4px;font:400 12px/16px Menlo,Consolas,monospace;color:#1677FF;text-decoration:none;word-break:break-all">https://vikram-e5.github.io/screen-studio/studio/neos-screen-studio.html</a>
+              <a href="{{ studioUrl }}" target="_blank" rel="noopener" style="margin-top:4px;font:400 12px/16px Menlo,Consolas,monospace;color:#1677FF;text-decoration:none;word-break:break-all">{{ studioUrl }}</a>
             </div>
             <button onClick="{{ publishStudio }}" style="background:#1677FF;color:#fff;border:1px solid #1677FF;border-radius:4px;padding:9px 10px;font:500 13px Roboto;cursor:pointer;white-space:nowrap">{{ studioBtnLabel }}</button>
-            <div style="font:400 11px/16px Roboto;color:#6A717D;margin-top:-4px">Pushes this studio, both index files and every screen file to Vikram-e5/screen-studio on main. Same link every time. Keys are removed (GitHub blocks them); add them once in Settings on the link.</div>
+            <div style="font:400 11px/16px Roboto;color:#6A717D;margin-top:-4px">Pushes this studio, both index files and every screen file to {{ pagesRepo }} on {{ pagesBranch }}. Same link every time. Keys are removed (GitHub blocks them); add them once in Settings on the link.</div>
             <sc-if value="{{ hasStudioMsg }}" hint-placeholder-val="{{ false }}">
               <div style="font:400 12px/17px Roboto;color:{{ studioMsgColor }};word-break:break-word;margin-top:-4px">{{ studioMsg }}</div>
             </sc-if>
+            <sc-if value="{{ hasSrcUrl }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;border:1px solid #E8E9EA;border-radius:4px;padding:6px 8px;background:#F7F9FC"><a href="{{ srcUrl }}" target="_blank" rel="noopener" style="flex:1;min-width:0;font:400 11px/15px Menlo,Consolas,monospace;color:#1677FF;text-decoration:none;word-break:break-all">{{ srcUrl }}</a><button onClick="{{ copySrcUrl }}" style="flex:none;background:#fff;border:1px solid #D8D8D8;border-radius:4px;padding:3px 10px;font:500 12px Roboto;color:#3A424A;cursor:pointer">{{ srcCopyLabel }}</button></div></sc-if>
             <div style="height:1px;background:#EEF0F3"></div>
             <div style="display:flex;flex-direction:column;gap:10px">
               <div style="display:flex;flex-direction:column;gap:2px">
@@ -865,6 +868,7 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
           </div>
         </div></div></sc-if>
             <sc-if value="{{ stgTab_users }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:16px"><div style="font:500 16px Roboto;color:#1C2D42;margin-bottom:4px">Users</div>        <div style="overflow:auto;padding:20px;display:flex;flex-direction:column;gap:16px">
+          <div style="display:flex;align-items:center;gap:12px;border:1px solid #E8E9EA;border-radius:6px;padding:10px 14px;background:#F7F9FC"><div style="flex:1;min-width:0;font:400 12px/17px Roboto;color:#6A717D">Download the user list to share with a new setup. Place it as <b style="font-weight:500;color:#3A424A">studio-users.json</b> in the new repo. Passwords stay hashed.</div><button onClick="{{ downloadUsers }}" style="flex:none;background:#fff;border:1px solid #D8D8D8;border-radius:4px;padding:7px 14px;font:500 12px Roboto;color:#3A424A;cursor:pointer" style-hover="border-color:#1677FF;color:#1677FF">Download users.json</button></div>
           <div style="display:flex;flex-direction:column;border:1px solid #E8E9EA;border-radius:6px">
             <sc-for list="{{ userRows }}" as="u" hint-placeholder-count="1">
               <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid #EEF0F3">
@@ -1026,7 +1030,7 @@ class Component extends DCLogic {
     try { st = JSON.parse(localStorage.getItem(SS_SET) || "{}"); } catch (e) {}
     this.state = {
       homeMenu: "", homeBusy: false, homeBusyMsg: "", homeMsg: "", loadingName: "", bulkText: "", bulkRole: "user", bulkResult: null, bulkSkipped: "", bulkCopied: false, pwStep: null, pwNew: "", pwNew2: "", pwErr: "", pwBusy: false, pwNoToken: false, popAcc: {}, collabUsers: "idle", relAsk: null, shEarlierOpen: false, shFilter: "", shQuery: "", stepsOpen: {}, shMenu: "", shGroupOpen: {}, homePrompt: "", homeDS: "neos", home: true, thumbs: (() => { try { return JSON.parse(localStorage.getItem("neos-studio-thumbs") || "{}"); } catch (e) { return {}; } })(), homeQ: "", homeNew: false, modal: null, stgDraft: null, stgSaved: false, stgTest: "", stgTestOk: null, presenting: false, zoom: 1, moreOpen: false, menuOpen: false, verOpen: false, stgTab: "account", vw: typeof innerWidth === "number" ? innerWidth : 1400, settingsOpen: false, gitOpen: false, gitBusy: false, gitMsg: "", gitErr: false, prUrl: "", gitTouched: [],
-      gitToken: st.gitToken || SS_SHARE_TOKEN, gitRepo: "Vikram-e5/screen-studio", gitBase: "main", gitPath: "studio", gitBranch: st.gitBranch || "neos-studio/screen-studio", gitAuto: st.gitAuto !== false, dlOpen: false, attachOpen: false, boxFocus: false,
+      gitToken: st.gitToken || SS_SHARE_TOKEN, gitRepo: st.gitRepo || "Vikram-e5/screen-studio", gitBase: st.gitBase || "main", gitPath: "studio", gitBranch: st.gitBranch || "neos-studio/screen-studio", gitAuto: st.gitAuto !== false, dlOpen: false, attachOpen: false, boxFocus: false,
       shareOpen: false, shareMode: "random", shareName: "", shareBusy: false, shareMsg: "", shareErr: false, shareCopied: "",
       shares: (() => { try { return JSON.parse(localStorage.getItem("neos-studio-shares") || "[]"); } catch (e) { return []; } })(),
       studioUrl: (() => { try { return localStorage.getItem("neos-studio-self-url") || ""; } catch (e) { return ""; } })(), studioBusy: false, srcAsk: false, srcLast: (() => { try { return localStorage.getItem("neos-studio-last-src") || ""; } catch (e) { return ""; } })(), studioMsg: "", studioErr: false,
@@ -1142,6 +1146,8 @@ class Component extends DCLogic {
     if (!r.ok) throw new Error("users file unavailable");
     return { users: (await r.json()).users || [], sha: null };
   }
+  studioPage() { return String(this.state.pagesUrl || "").replace(/\/+$/, "") + "/studio/neos-screen-studio.html"; }
+  repoFromUrl(u) { const m = String(u || "").trim().match(/^https?:\/\/([^./]+)\.github\.io\/([^/?#]+)/i); return m ? m[1] + "/" + m[2] : ""; }
   async checkEmail() {
     const s = this.state; if (s.authBusy) return;
     const name = s.authUser.trim().toLowerCase();
@@ -1305,7 +1311,7 @@ class Component extends DCLogic {
   canSee(f) { const s = this.state, me = this.me(); return !f.owner || (s.auth && s.auth.role === "admin") || f.owner === me || (f.members || []).includes(me); }
   projTitle(n) { const f = this.state.htmlFiles.find(x => x.name === n); return f ? (f.title || f.name) : n === "index.html" ? "NEOS classic" : "NEOS main"; }
   async loadProjects() { await this.loadProjects0(); this.openPending(); }
-  projLink(id) { let b = ""; try { b = /^https?:/.test(location.protocol) ? location.href.split(/[?#]/)[0] : ""; } catch (e) {} if (!b) b = "https://vikram-e5.github.io/screen-studio/studio/neos-screen-studio.html"; return b + "?project=" + encodeURIComponent(id); }
+  projLink(id) { let b = ""; try { b = /^https?:/.test(location.protocol) ? location.href.split(/[?#]/)[0] : ""; } catch (e) {} if (!b) b = this.studioPage(); return b + "?project=" + encodeURIComponent(id); }
   openPending() {
     const id = this.pendingProject; if (!id || !this.state.auth) return;
     if (this.state.loadState !== "ready") { setTimeout(() => this.openPending(), 800); return; }
@@ -1483,11 +1489,11 @@ class Component extends DCLogic {
   }
   async publishStudio(mode, opt) {
     opt = opt || {};
-    const src = mode === "source";
+    const full = mode === "full", src = mode === "source" || full, root = full ? "account-backup" : "source-files";
     const s = this.state; if (s.studioBusy) return;
     const fail = m => this.setState({ studioBusy: false, studioMsg: m, studioErr: true });
     const token = (s.pagesToken || SS_SHARE_TOKEN || "").trim(); if (!token) return fail("Add a sharing token in Settings → Git.");
-    const repo = "Vikram-e5/screen-studio", branch = "main", page = "neos-screen-studio.html";
+    const repo = s.pagesRepo, branch = s.pagesBranch || "main", page = "neos-screen-studio.html";
     let dir = "studio";
     const encB = branch.split("/").map(encodeURIComponent).join("/");
     this.setState({ studioBusy: true, studioMsg: "Collecting files…", studioErr: false });
@@ -1497,8 +1503,9 @@ class Component extends DCLogic {
       let me; try { me = await (await get("NEOS Screen Studio.dc.html")).text(); } catch (e) { me = await (await get(location.href.split("#")[0])).text(); }
       me = me.replace(/(const SS_SHARE_TOKEN = )"[^"]*"/, (m, a) => a + '""').replace(/(const SS_API_KEY = )"[^"]*"/, (m, a) => a + '""');
       files[page] = new Blob([me]);
+      if (full) { files["NEOS Screen Studio.dc.html"] = files[page]; files[SS_PROJ_FILE] = new Blob([JSON.stringify({ projects: s.htmlFiles }, null, 2) + "\n"]); if (s.users && s.users.length) files[SS_USERS_FILE] = new Blob([JSON.stringify({ users: s.users }, null, 2) + "\n"]); }
       const names = new Set(["support.js"]);
-      for (const sh of ["index-v2.html", "index.html"]) {
+      for (const sh of ["index-v2.html", "index.html"].concat(full ? s.htmlFiles.map(x => x.name) : [])) {
         let h; try { h = await (await get(sh)).text(); } catch (e) { continue; }
         files[sh] = new Blob([h]);
         [...h.matchAll(/(?:src|href)="(?!https?:|data:|#|\/\/)([^"]+)"/g)].forEach(m => names.add(m[1]));
@@ -1519,28 +1526,30 @@ class Component extends DCLogic {
       const pc = await gh("/git/commits/" + head);
       let have = {}; try { const rt = await gh("/git/trees/" + pc.tree.sha + "?recursive=1"); (rt.tree || []).forEach(x => { if (x.type === "blob") have[x.path] = x.sha; }); } catch (e) {}
       let srcLabel = "";
-      if (src) {
+      const pp = n => dir ? dir + "/" + n : n;
+      if (full) { dir = ""; }
+      else if (src) {
         const d = new Date(), date = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-        let max = 0; Object.keys(have).forEach(p => { const m = p.match(/^source-files\/(\d{4}-\d{2}-\d{2})\/(\d+)\//); if (m && m[1] === date) max = Math.max(max, +m[2]); });
-        if (opt.reuse && /^\d{4}-\d{2}-\d{2}\/\d+$/.test(opt.reuse)) { srcLabel = opt.reuse; dir = "source-files/" + srcLabel; }
-        else { srcLabel = date + "/" + String(max + 1).padStart(2, "0"); dir = "source-files/" + srcLabel; have = {}; }
+        let max = 0; Object.keys(have).forEach(p => { const m = p.startsWith(root + "/") && p.slice(root.length + 1).match(/^(\d{4}-\d{2}-\d{2})\/(\d+)\//); if (m && m[1] === date) max = Math.max(max, +m[2]); });
+        if (opt.reuse && /^\d{4}-\d{2}-\d{2}\/\d+$/.test(opt.reuse)) { srcLabel = opt.reuse; dir = root + "/" + srcLabel; }
+        else { srcLabel = date + "/" + String(max + 1).padStart(2, "0"); dir = root + "/" + srcLabel; have = {}; }
       }
       const gitSha = async b => { const u = new Uint8Array(await b.arrayBuffer()); const h = new TextEncoder().encode("blob " + u.length + "\0"); const all = new Uint8Array(h.length + u.length); all.set(h); all.set(u, h.length); return [...new Uint8Array(await crypto.subtle.digest("SHA-1", all))].map(x => x.toString(16).padStart(2, "0")).join(""); };
-      const todo = []; for (const n of list) { if (have[dir + "/" + n] !== await gitSha(files[n])) todo.push(n); }
-      if (!todo.length && src) { try { localStorage.setItem("neos-studio-last-src", srcLabel); } catch (e) {} this.setState({ studioBusy: false, srcLast: srcLabel, studioMsg: "source-files/" + srcLabel + " is already up to date.", studioErr: false }); return; }
-      if (!todo.length) { this.setState({ studioBusy: false, studioUrl: "https://vikram-e5.github.io/screen-studio/studio/neos-screen-studio.html", studioMsg: "Already up to date. All " + list.length + " files match the link.", studioErr: false }); return; }
+      const todo = []; for (const n of list) { if (have[pp(n)] !== await gitSha(files[n])) todo.push(n); }
+      if (!todo.length && src) { if (!full) try { localStorage.setItem("neos-studio-last-src", srcLabel); } catch (e) {} this.setState(Object.assign({ studioBusy: false, studioMsg: (full ? "Repo root" : root + "/" + srcLabel) + " is already up to date.", studioErr: false }, full ? { fullLast: "root" } : { srcLast: srcLabel })); return; }
+      if (!todo.length) { this.setState({ studioBusy: false, studioUrl: this.studioPage(), studioMsg: "Already up to date. All " + list.length + " files match the link.", studioErr: false }); return; }
       const tree = []; let done = 0, failed = null;
       const up = async n => { let last; for (let a = 0; a < 4; a++) { try { return await gh("/git/blobs", { method: "POST", body: JSON.stringify({ content: await b64b(files[n]), encoding: "base64" }) }); } catch (e) { last = e; await new Promise(r => setTimeout(r, 800 * (a + 1))); } } throw new Error(n + ": " + (last && last.message || last)); };
       let qi = 0;
-      await Promise.all(Array.from({ length: 3 }, async () => { while (qi < todo.length && !failed) { const n = todo[qi++]; try { const b = await up(n); tree.push({ path: dir + "/" + n, mode: "100644", type: "blob", sha: b.sha }); done++; if (!failed) this.setState({ studioMsg: "Uploading " + done + " of " + todo.length + " changed file(s)…" }); } catch (e) { failed = e; } } }));
+      await Promise.all(Array.from({ length: 3 }, async () => { while (qi < todo.length && !failed) { const n = todo[qi++]; try { const b = await up(n); tree.push({ path: pp(n), mode: "100644", type: "blob", sha: b.sha }); done++; if (!failed) this.setState({ studioMsg: "Uploading " + done + " of " + todo.length + " changed file(s)…" }); } catch (e) { failed = e; } } }));
       if (failed) throw failed;
-      const url = "https://vikram-e5.github.io/screen-studio/studio/neos-screen-studio.html";
+      const url = this.studioPage();
       try { localStorage.setItem("neos-studio-self-url", url); } catch (e) {}
       const nt = await gh("/git/trees", { method: "POST", body: JSON.stringify({ base_tree: pc.tree.sha, tree }) });
       if (nt.sha === pc.tree.sha) { this.setState({ studioBusy: false, studioUrl: url, studioMsg: "Already up to date.", studioErr: false }); return; }
-      const c = await gh("/git/commits", { method: "POST", body: JSON.stringify({ message: src ? "Source files " + srcLabel + " (" + list.length + " files)\n\nVia NEOS Screen Studio" : "Update Screen Studio (" + list.length + " files)\n\nVia NEOS Screen Studio", tree: nt.sha, parents: [head] }) });
+      const c = await gh("/git/commits", { method: "POST", body: JSON.stringify({ message: src ? (full ? "Full account backup " : "Source files ") + srcLabel + " (" + list.length + " files)\n\nVia NEOS Screen Studio" : "Update Screen Studio (" + list.length + " files)\n\nVia NEOS Screen Studio", tree: nt.sha, parents: [head] }) });
       await gh("/git/refs/heads/" + encB, { method: "PATCH", body: JSON.stringify({ sha: c.sha }) });
-      if (src) { try { localStorage.setItem("neos-studio-last-src", srcLabel); } catch (e) {} this.setState({ studioBusy: false, studioErr: false, srcLast: srcLabel, studioMsg: (opt.reuse ? "Updated " : "Pushed " + list.length + " files to ") + "source-files/" + srcLabel + " in " + repo + "." + (opt.reuse ? " " + todo.length + " changed file(s)." : "") }); return; }
+      if (src) { if (!full) try { localStorage.setItem("neos-studio-last-src", srcLabel); } catch (e) {} try { navigator.clipboard.writeText("https://github.com/" + repo + "/tree/" + branch + (full ? "" : "/" + root + "/" + srcLabel)); } catch (e) {} this.setState(Object.assign({ studioBusy: false, studioErr: false, studioMsg: (opt.reuse ? "Updated " : "Pushed " + list.length + " files to ") + (full ? "the root of " + repo + " (raw files, original names)" : root + "/" + srcLabel) + " in " + repo + "." + (opt.reuse ? " " + todo.length + " changed file(s)." : "") + " Link copied." }, full ? { fullLast: "root" } : { srcLast: srcLabel })); return; }
       try { await navigator.clipboard.writeText(url); } catch (e) {}
       this.setState({ studioBusy: false, studioUrl: url, studioErr: false, studioMsg: "Pushed " + todo.length + " changed file(s). Same link, live in about a minute. Link copied." });
     } catch (e) { fail("Couldn't publish: " + (e.message || e)); }
@@ -2420,7 +2429,7 @@ class Component extends DCLogic {
           ctxRun: () => { if (!s.ctxPick || !s.ctxAsk) return; const o = this.ctxOptions().find(x => x.id === s.ctxPick), a = s.ctxAsk, extra = (s.ctxExtra || "").trim(); this.setState({ ctxAsk: null, ctxPick: "", ctxExtra: "" }, () => this.send(a.text, { scope: o, extra })); } }; })(),
       ...(() => {
         const dr = s.stgDraft || {}, dv = k => (k in dr ? dr[k] : s[k]);
-        const ch = k => e => { const v = e.target.value; const tr = ["model", "pagesRepo", "pagesBranch", "gitRepo", "gitBase", "gitBranch", "gitPath"].indexOf(k) < 0 ? v.trim() : v; this.setState(p => ({ stgDraft: Object.assign({}, p.stgDraft, { [k]: tr }), stgSaved: false })); };
+        const ch = k => e => { const v = e.target.value; const tr = ["model", "pagesRepo", "pagesBranch", "gitRepo", "gitBase", "gitBranch", "gitPath"].indexOf(k) < 0 ? v.trim() : v; const extra = k === "pagesUrl" ? (r => r ? { pagesRepo: r, gitRepo: r } : {})(this.repoFromUrl(tr)) : k === "pagesToken" ? { gitToken: tr } : {}; this.setState(p => ({ stgDraft: Object.assign({}, p.stgDraft, { [k]: tr }, extra), stgSaved: false })); };
         const set = o => this.setState(p => ({ stgDraft: Object.assign({}, p.stgDraft, o), stgSaved: false }));
         const out = {};
         ["model", "pagesUrl", "pagesToken", "pagesRepo", "pagesBranch", "apiKey", "oauthToken", "figmaToken", "gitToken", "gitRepo", "gitBase", "gitBranch", "gitPath"].forEach(k => { out["d_" + k] = dv(k); out["dh_" + k] = ch(k); });
@@ -2455,7 +2464,7 @@ class Component extends DCLogic {
       onAuthUser: e => this.setState({ authUser: e.target.value }), onAuthPass: e => this.setState({ authPass: e.target.value }), onAuthKey: e => { if (e.key === "Enter") (s.authStep === "password" ? this.login() : this.checkEmail()); },
       login: () => this.login(), signOut: () => { this.setState({ acctOpen: false }); this.signOut(); }, acctOpen: !!s.acctOpen, toggleAcct: () => this.setState({ acctOpen: !s.acctOpen }), closeAcct: () => this.setState({ acctOpen: false }),
       openUsers: () => { this.setState(Object.assign({ modal: "settings", stgTab: "users" }, closeAll)); this.loadUsers(); },
-      usersFileLabel: SS_USERS_FILE + " in " + s.pagesRepo,
+      usersFileLabel: SS_USERS_FILE + " in " + s.pagesRepo, downloadUsers: () => this.dl(SS_USERS_FILE, JSON.stringify({ users: s.users }, null, 2) + "\n", "application/json"),
       userRows: (s.users.some(u => u.name === "admin") ? [] : [{ name: "admin", role: "super admin · built-in", rmVis: "hidden", remove: () => {} }]).concat(s.users.map(u => ({ name: u.name, role: u.role, rmVis: u.name === (s.auth && s.auth.name) ? "hidden" : "visible", remove: () => this.saveUsers(s.users.filter(x => x.name !== u.name), "Removed " + u.name + ".") }))),
       newUName: s.newUName, newUPass: s.newUPass, onNewUName: e => this.setState({ newUName: e.target.value }), onNewUPass: e => this.setState({ newUPass: e.target.value }), onNewURole: e => this.setState({ newURole: e.target.value }),
       addUser: () => this.addUser(), importEmployees: () => this.importEmployees(), onUserSheet: e => this.onUserSheet(e), addBulk: () => this.addBulk(), bulkText: s.bulkText, onBulkText: e => this.setState({ bulkText: e.target.value }), bulkRole: s.bulkRole, onBulkRole: e => this.setState({ bulkRole: e.target.value }),
@@ -2479,7 +2488,7 @@ class Component extends DCLogic {
       goNewLink: () => this.setState({ shareView: "new", shareMsg: "" }), goShareHome: () => this.setState({ shareView: "home", shareMsg: "" }),
       updateLabel: s.shareBusy ? "Publishing…" : "Update this link", shareOpen: s.shareOpen, shareBtnBg: s.shareOpen ? "rgba(255,255,255,.14)" : "transparent",
       shareVerLabel: s.cur < 0 ? "the original build" : "version " + (s.cur + 1),
-      pagesRepo: s.pagesRepo, pagesBranch: s.pagesBranch, pagesUrl: s.pagesUrl, onPagesUrl: e => this.setState({ pagesUrl: e.target.value.trim() }), pagesToken: s.pagesToken, onPagesToken: e => this.setState({ pagesToken: e.target.value.trim() }),
+      pagesRepo: s.pagesRepo, pagesBranch: s.pagesBranch, pagesUrl: s.pagesUrl, onPagesUrl: e => { const u = e.target.value.trim(), r = this.repoFromUrl(u); this.setState(Object.assign({ pagesUrl: u }, r ? { pagesRepo: r, gitRepo: r } : {})); }, pagesToken: s.pagesToken, onPagesToken: e => this.setState({ pagesToken: e.target.value.trim() }),
       onPagesRepo: e => this.setState({ pagesRepo: e.target.value }), onPagesBranch: e => this.setState({ pagesBranch: e.target.value }),
       shareRandom: () => this.setState({ shareMode: "random" }), shareCustom: () => this.setState({ shareMode: "custom" }),
       rndBg: s.shareMode === "random" ? "#1677FF" : "#fff", rndColor: s.shareMode === "random" ? "#fff" : "#3A424A", cusBg: s.shareMode === "custom" ? "#1677FF" : "#fff", cusColor: s.shareMode === "custom" ? "#fff" : "#3A424A",
@@ -2504,7 +2513,12 @@ class Component extends DCLogic {
       srcOpen: !!s.srcAsk, srcLastLabel: "source-files/" + (s.srcLast || ""), srcCancel: () => this.setState({ srcAsk: false }),
       srcSame: () => { this.setState({ srcAsk: false }); this.publishStudio("source", { reuse: s.srcLast }); }, srcNew: () => { this.setState({ srcAsk: false }); this.publishStudio("source"); }, srcBtnLabel: s.studioBusy ? "Working…" : "Push source files", notShareNew: s.shareView !== "new",
       studioBtnLabel: s.studioBusy ? "Publishing…" : "Push to link",
-      studioUrl: "https://vikram-e5.github.io/screen-studio/studio/neos-screen-studio.html", hasStudioUrl: !!s.studioUrl, hasStudioMsg: !!s.studioMsg, studioMsg: s.studioMsg || "", studioMsgColor: s.studioErr ? "#CF1322" : "#389E0D",
+      isAdminUser: !!(s.auth && s.auth.role === "admin"), pushFull: () => this.publishStudio("full"),
+      hasFullUrl: !!s.fullLast, fullUrl: "https://github.com/" + s.pagesRepo + "/tree/" + (s.pagesBranch || "main"), fullCopyLabel: s.fullCopied ? "Copied" : "Copy link",
+      copyFullUrl: () => { try { navigator.clipboard.writeText("https://github.com/" + s.pagesRepo + "/tree/" + (s.pagesBranch || "main")); } catch (e) {} this.setState({ fullCopied: true }); setTimeout(() => this.setState({ fullCopied: false }), 1500); },
+      hasSrcUrl: !!s.srcLast, srcUrl: "https://github.com/" + s.pagesRepo + "/tree/" + (s.pagesBranch || "main") + "/source-files/" + (s.srcLast || ""), srcCopyLabel: s.srcCopied ? "Copied" : "Copy link",
+      copySrcUrl: () => { try { navigator.clipboard.writeText("https://github.com/" + s.pagesRepo + "/tree/" + (s.pagesBranch || "main") + "/source-files/" + s.srcLast); } catch (e) {} this.setState({ srcCopied: true }); setTimeout(() => this.setState({ srcCopied: false }), 1500); },
+      studioUrl: this.studioPage(), hasStudioUrl: !!s.studioUrl, hasStudioMsg: !!s.studioMsg, studioMsg: s.studioMsg || "", studioMsgColor: s.studioErr ? "#CF1322" : "#389E0D",
       shareBtnLabel: s.shareBusy ? "Publishing…" : "Publish and copy link",
       hasShareMsg: !!s.shareMsg, hasShareErr: !!s.shareMsg && s.shareErr, shareMsg: s.shareMsg, shareMsgColor: s.shareErr ? "#CF1322" : "#389E0D",
       ...(() => {
