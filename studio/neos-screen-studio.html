@@ -27,7 +27,7 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
 ::-webkit-scrollbar-thumb{background:rgba(22,119,255,.55);border-radius:4px}
 ::-webkit-scrollbar-thumb:hover{background:#1677FF}
 </style>
-</helmet>
+<style>@keyframes ssToast{0%{opacity:0;transform:translate(-50%,-8px)}10%{opacity:1;transform:translate(-50%,0)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,0)}}</style></helmet>
 <div style="height:100vh;display:flex;flex-direction:column;min-width:0;background:#1F1F1E;overflow:{{ rootOverflow }}">
   <sc-if value="{{ locked }}" hint-placeholder-val="{{ false }}">
     <div style="position:fixed;inset:0;z-index:500;background:#1F1F1E;display:flex;align-items:center;justify-content:center;padding:24px">
@@ -35,15 +35,30 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
         <div style="display:flex;align-items:center;gap:10px"><img src="assets/neos-logo.png" alt="neos" style="height:17px;width:auto" /><div style="width:1px;height:18px;background:rgba(255,255,255,.2)"></div><div style="font:500 14px Roboto;color:#fff">Screen Studio</div></div>
         <div style="font:600 18px/24px Roboto;color:#fff;margin-top:6px">Sign in</div>
         <div style="font:400 13px/19px Roboto;color:rgba(255,255,255,.62)">Access is limited to approved users.</div>
-                <input type="text" value="{{ authUser }}" onChange="{{ onAuthUser }}" autocomplete="username" placeholder="Email ID" style="border:1px solid rgba(255,255,255,.18);background:#2B2B29;color:#fff;border-radius:6px;padding:10px 12px;font:400 14px Roboto;min-width:0" />
-        <input type="password" value="{{ authPass }}" onChange="{{ onAuthPass }}" onKeyDown="{{ onAuthKey }}" autocomplete="current-password" placeholder="Password" style="border:1px solid rgba(255,255,255,.18);background:#2B2B29;color:#fff;border-radius:6px;padding:10px 12px;font:400 14px Roboto;min-width:0" />
+                <sc-if value="{{ isEmailStep }}" hint-placeholder-val="{{ true }}"><input type="text" value="{{ authUser }}" onChange="{{ onAuthUser }}" onKeyDown="{{ onAuthKey }}" autocomplete="username" placeholder="Email ID" style="border:1px solid rgba(255,255,255,.18);background:#2B2B29;color:#fff;border-radius:6px;padding:10px 12px;font:400 14px Roboto;min-width:0" /></sc-if>
+        <sc-if value="{{ isPassStep }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.18);background:#2B2B29;border-radius:6px;padding:10px 12px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font:400 14px Roboto;color:#fff">{{ authUser }}</span><button onClick="{{ changeEmail }}" style="background:transparent;border:none;color:#69B1FF;font:500 12px Roboto;cursor:pointer;padding:0">Change</button></div></sc-if>
+        <sc-if value="{{ isPassStep }}" hint-placeholder-val="{{ false }}"><input type="password" value="{{ authPass }}" onChange="{{ onAuthPass }}" onKeyDown="{{ onAuthKey }}" autocomplete="current-password" placeholder="Password" style="border:1px solid rgba(255,255,255,.18);background:#2B2B29;color:#fff;border-radius:6px;padding:10px 12px;font:400 14px Roboto;min-width:0" /></sc-if>
         <sc-if value="{{ hasAuthErr }}" hint-placeholder-val="{{ false }}"><div style="font:400 12px/17px Roboto;color:#FF7875">{{ authErr }}</div></sc-if>
-        <button onClick="{{ login }}" style="background:#1677FF;color:#fff;border:none;border-radius:6px;padding:10px 0;font:500 14px Roboto;cursor:pointer;opacity:{{ authOpacity }}" style-hover="background:#4096FF">{{ authBtn }}</button>
+        <button onClick="{{ authGo }}" style="background:#1677FF;color:#fff;border:none;border-radius:6px;padding:10px 0;font:500 14px Roboto;cursor:pointer;opacity:{{ authOpacity }}" style-hover="background:#4096FF">{{ authBtn }}</button>
       </div>
     </div>
   </sc-if>
     
 
+<sc-if value="{{ pwOpen }}" hint-placeholder-val="{{ false }}">
+    <div style="position:fixed;inset:0;z-index:501;background:#1F1F1E;display:flex;align-items:center;justify-content:center;padding:24px">
+      <div style="width:min(380px,100%);display:flex;flex-direction:column;gap:14px;background:#262624;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:28px;box-shadow:0 20px 48px rgba(0,0,0,.4)">
+        <div style="font:600 18px/24px Roboto;color:#fff">Set your password</div>
+        <div style="font:400 13px/19px Roboto;color:rgba(255,255,255,.62)">Welcome, {{ pwName }}. This is your first sign-in. Set a password to continue.</div>
+        <input type="password" value="{{ pwNew }}" onChange="{{ onPwNew }}" autocomplete="new-password" placeholder="New password (8+ characters)" style="border:1px solid rgba(255,255,255,.18);background:#2B2B29;color:#fff;border-radius:6px;padding:10px 12px;font:400 14px Roboto;min-width:0" />
+        <input type="password" value="{{ pwNew2 }}" onChange="{{ onPwNew2 }}" onKeyDown="{{ onPwKey }}" autocomplete="new-password" placeholder="Repeat the new password" style="border:1px solid rgba(255,255,255,.18);background:#2B2B29;color:#fff;border-radius:6px;padding:10px 12px;font:400 14px Roboto;min-width:0" />
+        <sc-if value="{{ hasPwErr }}" hint-placeholder-val="{{ false }}"><div style="font:400 12px/17px Roboto;color:#FF7875">{{ pwErr }}</div></sc-if>
+        <button onClick="{{ submitNewPw }}" style="background:#1677FF;color:#fff;border:none;border-radius:6px;padding:10px 0;font:500 14px Roboto;cursor:pointer;opacity:{{ pwBtnOpacity }}" style-hover="background:#4096FF">{{ pwBtn }}</button>
+        <sc-if value="{{ pwNoToken }}" hint-placeholder-val="{{ false }}"><button onClick="{{ continueNow }}" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:9px 0;font:500 13px Roboto;cursor:pointer" style-hover="background:rgba(255,255,255,.08)">Continue for now</button></sc-if>
+        <button onClick="{{ pwCancel }}" style="background:transparent;color:rgba(255,255,255,.6);border:none;padding:2px 0;font:400 12px Roboto;cursor:pointer">Back to sign in</button>
+      </div>
+    </div>
+  </sc-if>
 <sc-if value="{{ homeOpen }}" hint-placeholder-val="{{ false }}">
     <div style="position:fixed;inset:0;z-index:65;background:#171716;display:flex;flex-direction:column;overflow:auto;color:#C9C8C2">
       <div style="flex:none;height:60px;display:flex;align-items:center;gap:14px;padding:0 32px;border-bottom:1px solid #2A2A29">
@@ -52,7 +67,16 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
         <div style="font:500 14px Roboto;color:#F5F4EF">Screen Studio</div>
         <div style="flex:1"></div>
         <button onClick="{{ openAccount }}" style="height:32px;display:inline-flex;align-items:center;line-height:20px;padding:0 12px;font:500 13px Roboto;cursor:pointer;border-radius:8px;background:transparent;border:1px solid #3A3A39;color:#F5F4EF" style-hover="background:#2A2A29">Settings</button>
-        <span title="{{ authName }}" style="width:32px;height:32px;border-radius:16px;background:#1F6F43;color:#fff;display:flex;align-items:center;justify-content:center;font:500 12px Roboto">{{ stgInitials }}</span>
+        <div style="position:relative"><button onClick="{{ toggleAcct }}" title="{{ authName }}" style="border:none;cursor:pointer;padding:0;width:32px;height:32px;border-radius:16px;background:#1F6F43;color:#fff;display:flex;align-items:center;justify-content:center;font:500 12px Roboto">{{ stgInitials }}</button>
+          <sc-if value="{{ acctOpen }}" hint-placeholder-val="{{ false }}">
+            <div onClick="{{ closeAcct }}" style="position:fixed;inset:0;z-index:59"></div>
+            <div style="position:absolute;right:0;top:calc(100% + 8px);z-index:60;width:240px;background:#fff;border:1px solid #E8E9EA;border-radius:8px;box-shadow:0 10px 28px rgba(6,17,33,.25);padding:6px 0;overflow:hidden">
+              <div style="padding:10px 16px 12px;border-bottom:1px solid #EEF0F3;display:flex;flex-direction:column;gap:2px"><div style="font:500 13px Roboto;color:#1C2D42;overflow:hidden;text-overflow:ellipsis">{{ authName }}</div><div style="font:400 12px Roboto;color:#6A717D">{{ stgRole }}</div></div>
+              <button onClick="{{ openAccount }}" style="display:block;width:100%;text-align:left;background:transparent;border:none;padding:10px 16px;font:400 13px Roboto;color:#3A424A;cursor:pointer" style-hover="background:#F7F9FC">Account settings</button>
+              <button onClick="{{ signOut }}" style="display:block;width:100%;text-align:left;background:transparent;border:none;padding:10px 16px;font:500 13px Roboto;color:#CF1322;cursor:pointer" style-hover="background:#FFF1F0">Sign out</button>
+            </div>
+          </sc-if>
+        </div>
       </div>
       <div style="width:min(1040px,100%);box-sizing:border-box;margin:0 auto;padding:36px 32px 56px;display:flex;flex-direction:column;gap:22px">
         <div style="font:500 30px/36px Georgia,'Times New Roman',serif;color:#F5F4EF">Files</div>
@@ -344,7 +368,7 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
       <div style="position:relative">
         <button onClick="{{ toggleShare }}" title="Publish a shareable link" style="height:30px;display:flex;align-items:center;gap:6px;background:{{ shareBtnBg }};border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:6px;padding:0 12px;font:500 13px Roboto;cursor:pointer;white-space:nowrap" style-hover="background:rgba(255,255,255,.1)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>
-          <span>Share link</span>
+          <span style="display:{{ lblDisp }}">Share link</span>
         </button>
         <sc-if value="{{ shareOpen }}" hint-placeholder-val="{{ false }}">
           <div onClick="{{ closePops }}" style="position:fixed;inset:0;z-index:59"></div>
@@ -475,7 +499,7 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
       <div style="position:relative">
         <button onClick="{{ toggleDl }}" title="Share, add collaborators or download" style="height:30px;display:flex;align-items:center;gap:6px;background:#fff;border:none;color:#1F1F1E;border-radius:6px;padding:0 12px;font:500 13px Roboto;cursor:pointer;white-space:nowrap">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"></circle><path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"></path><path d="M17 5.5a3 3 0 010 5.8M18.5 14.8c1.5.7 2.5 2.2 2.5 4.2"></path></svg>
-          <span>Collaborate</span><span style="font-size:10px;opacity:.6">▾</span>
+          <span style="display:{{ lblDisp }}">Collaborate</span><span style="font-size:10px;opacity:.6">▾</span>
         </button>
         <sc-if value="{{ dlOpen }}" hint-placeholder-val="{{ false }}">
           <div onClick="{{ closePops }}" style="position:fixed;inset:0;z-index:59"></div>
@@ -540,7 +564,7 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
     <div style="flex:1;min-height:0;display:flex;flex-direction:column;padding:{{ previewPad }}">
     <div style="flex:1;min-height:0;position:relative;display:flex;flex-direction:column;background:#fff;border-radius:{{ cardRadius }};overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.25)">
       <sc-if value="{{ presenting }}" hint-placeholder-val="{{ false }}">
-        <button onClick="{{ togglePresent }}" style="position:absolute;top:12px;right:12px;z-index:6;background:rgba(28,45,66,.88);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:6px 12px;font:500 12px Roboto;cursor:pointer">Exit present · Esc</button>
+        <div style="position:absolute;top:14px;left:50%;z-index:6;transform:translateX(-50%);pointer-events:none;background:rgba(28,45,66,.92);color:#fff;border-radius:6px;padding:7px 14px;font:500 12px Roboto;white-space:nowrap;animation:ssToast 2.6s ease forwards;opacity:0">Press Esc to exit</div>
       </sc-if>
       <sc-if value="{{ picking }}" hint-placeholder-val="{{ false }}">
         <div style="position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:5;background:#1C2D42;color:#fff;border-radius:4px;padding:6px 12px;font:500 12px Roboto;white-space:nowrap">Click an element in the preview. Press Esc to cancel.</div>
@@ -1001,7 +1025,7 @@ class Component extends DCLogic {
     let st = {};
     try { st = JSON.parse(localStorage.getItem(SS_SET) || "{}"); } catch (e) {}
     this.state = {
-      homeMenu: "", homeBusy: false, homeBusyMsg: "", homeMsg: "", loadingName: "", bulkText: "", bulkRole: "user", bulkResult: null, bulkSkipped: "", bulkCopied: false, popAcc: {}, collabUsers: "idle", relAsk: null, shEarlierOpen: false, shFilter: "", shQuery: "", stepsOpen: {}, shMenu: "", shGroupOpen: {}, homePrompt: "", homeDS: "neos", home: true, thumbs: (() => { try { return JSON.parse(localStorage.getItem("neos-studio-thumbs") || "{}"); } catch (e) { return {}; } })(), homeQ: "", homeNew: false, modal: null, stgDraft: null, stgSaved: false, stgTest: "", stgTestOk: null, presenting: false, zoom: 1, moreOpen: false, menuOpen: false, verOpen: false, stgTab: "account", vw: typeof innerWidth === "number" ? innerWidth : 1400, settingsOpen: false, gitOpen: false, gitBusy: false, gitMsg: "", gitErr: false, prUrl: "", gitTouched: [],
+      homeMenu: "", homeBusy: false, homeBusyMsg: "", homeMsg: "", loadingName: "", bulkText: "", bulkRole: "user", bulkResult: null, bulkSkipped: "", bulkCopied: false, pwStep: null, pwNew: "", pwNew2: "", pwErr: "", pwBusy: false, pwNoToken: false, popAcc: {}, collabUsers: "idle", relAsk: null, shEarlierOpen: false, shFilter: "", shQuery: "", stepsOpen: {}, shMenu: "", shGroupOpen: {}, homePrompt: "", homeDS: "neos", home: true, thumbs: (() => { try { return JSON.parse(localStorage.getItem("neos-studio-thumbs") || "{}"); } catch (e) { return {}; } })(), homeQ: "", homeNew: false, modal: null, stgDraft: null, stgSaved: false, stgTest: "", stgTestOk: null, presenting: false, zoom: 1, moreOpen: false, menuOpen: false, verOpen: false, stgTab: "account", vw: typeof innerWidth === "number" ? innerWidth : 1400, settingsOpen: false, gitOpen: false, gitBusy: false, gitMsg: "", gitErr: false, prUrl: "", gitTouched: [],
       gitToken: st.gitToken || SS_SHARE_TOKEN, gitRepo: "Vikram-e5/screen-studio", gitBase: "main", gitPath: "studio", gitBranch: st.gitBranch || "neos-studio/screen-studio", gitAuto: st.gitAuto !== false, dlOpen: false, attachOpen: false, boxFocus: false,
       shareOpen: false, shareMode: "random", shareName: "", shareBusy: false, shareMsg: "", shareErr: false, shareCopied: "",
       shares: (() => { try { return JSON.parse(localStorage.getItem("neos-studio-shares") || "[]"); } catch (e) { return []; } })(),
@@ -1118,20 +1142,62 @@ class Component extends DCLogic {
     if (!r.ok) throw new Error("users file unavailable");
     return { users: (await r.json()).users || [], sha: null };
   }
+  async checkEmail() {
+    const s = this.state; if (s.authBusy) return;
+    const name = s.authUser.trim().toLowerCase();
+    if (!this.validId(name)) return this.setState({ authErr: "Enter a valid email ID, like name@company.com." });
+    this.setState({ authBusy: true, authErr: "" });
+    let rec = null, listed = false;
+    try { const { users } = await this.fetchUsers(); listed = true; rec = users.find(u => u.name === name) || null; } catch (e) {}
+    if (!rec && name === SS_SUPER.name && listed) { this._tmp = null; return this.setState({ pwStep: { name, role: "admin", create: true }, authBusy: false, authPass: "", authErr: "", pwNew: "", pwNew2: "", pwErr: "", pwBusy: false, pwNoToken: false }); }
+    if (!rec && name === SS_SUPER.name) rec = SS_SUPER;
+    if (!rec) return this.setState({ authBusy: false, authErr: listed ? "This email ID isn't on the approved list. Ask an admin for access." : "User list couldn't be reached. Try again shortly." });
+    if (rec.mustChange && rec !== SS_SUPER) { this._tmp = null; return this.setState({ pwStep: { name, role: rec.role === "admin" ? "admin" : "user" }, authBusy: false, authPass: "", authErr: "", pwNew: "", pwNew2: "", pwErr: "", pwBusy: false, pwNoToken: false }); }
+    this.setState({ authBusy: false, authStep: "password", authPass: "" });
+  }
   async login() {
     const s = this.state; if (s.authBusy) return;
     const name = s.authUser.trim().toLowerCase(), pw = s.authPass;
-    if (!name || !pw) return this.setState({ authErr: "Enter your email ID and password." });
+    if (!name || !pw) return this.setState({ authErr: "Enter your password." });
     this.setState({ authBusy: true, authErr: "" });
     let rec = null, listed = false;
     try { const { users } = await this.fetchUsers(); listed = true; rec = users.find(u => u.name === name) || null; } catch (e) {}
     if (!rec && name === SS_SUPER.name) rec = SS_SUPER;
     let ok = false;
     try { ok = !!rec && (await this.hashPw(pw, rec.salt)) === rec.hash; } catch (e) {}
-    if (!ok) return this.setState({ authBusy: false, authPass: "", authErr: "Incorrect email ID or password." + (listed ? "" : " (User list couldn't be reached; only the super admin can sign in.)") });
-    const auth = { name, role: rec.role === "admin" ? "admin" : "user", exp: Date.now() + 12 * 3600 * 1000 };
+    if (!ok) return this.setState({ authBusy: false, authPass: "", authErr: "Incorrect password." + (listed ? "" : " (User list couldn't be reached; only the super admin can sign in.)") });
+    if (rec.mustChange && rec !== SS_SUPER) { this._tmp = pw; return this.setState({ pwStep: { name, role: rec.role === "admin" ? "admin" : "user" }, authBusy: false, authPass: "", authErr: "", pwNew: "", pwNew2: "", pwErr: "", pwBusy: false, pwNoToken: false }); }
+    this.finishLogin(name, rec.role === "admin" ? "admin" : "user");
+  }
+  finishLogin(name, role) {
+    const auth = { name, role, exp: Date.now() + 12 * 3600 * 1000 };
     try { localStorage.setItem(SS_AUTH_KEY, JSON.stringify(auth)); } catch (e) {}
-    this.setState({ auth, home: true, authBusy: false, authUser: "", authPass: "", authErr: "" }, () => this.loadProjects());
+    this._tmp = null;
+    this.setState({ auth, home: true, pwStep: null, authBusy: false, authUser: "", authPass: "", authErr: "", authStep: "email" }, () => this.loadProjects());
+  }
+  async submitNewPw() {
+    const s = this.state, st = s.pwStep; if (!st || s.pwBusy) return;
+    const a = s.pwNew, b = s.pwNew2, err = m => this.setState({ pwErr: m, pwBusy: false });
+    if (a.length < 8) return err("Use at least 8 characters.");
+    if (a !== b) return err("The two passwords don't match.");
+    if (this._tmp && a === this._tmp) return err("Choose a different password from the temporary one.");
+    const token = (s.pagesToken || SS_SHARE_TOKEN || "").trim(), repo = s.pagesRepo, branch = s.pagesBranch, enc = encodeURIComponent(branch);
+    if (!token) return this.setState({ pwErr: "This browser can't save to GitHub yet, so the password can't be stored. Ask an admin, or continue now and set it next time.", pwNoToken: true });
+    this.setState({ pwBusy: true, pwErr: "" });
+    let lastErr = null;
+    for (let i = 0; i < 4; i++) {
+      try {
+        const f = await this.gh("/repos/" + repo + "/contents/" + SS_USERS_FILE + "?ref=" + enc + "&t=" + Date.now(), { allow404: true, token });
+        const users = (f ? (JSON.parse(this.unb64(f.content) || "{}").users || []) : []), k = users.findIndex(u => u.name === st.name);
+        if (k < 0 && st.create) users.push(await this.mkUser(st.name, "admin", a, ""));
+        else if (k < 0) throw new Error("Your account wasn't found in the user list.");
+        else if (this._tmp ? (await this.hashPw(this._tmp, users[k].salt)) !== users[k].hash : !users[k].mustChange) throw new Error("This account already has a password. Go back and sign in.");
+        if (k >= 0) users[k] = await this.mkUser(st.name, users[k].role, a, users[k].full);
+        await this.gh("/repos/" + repo + "/contents/" + SS_USERS_FILE, { method: "PUT", token, body: JSON.stringify(Object.assign({ message: "Set password for " + st.name, content: this.b64(JSON.stringify({ users }, null, 2) + "\n"), branch }, f ? { sha: f.sha } : {})) });
+        return this.finishLogin(st.name, st.role);
+      } catch (e) { lastErr = e; if (!/sha|409|422|conflict|does not match/i.test(e.message || "")) break; await new Promise(r => setTimeout(r, 600 * (i + 1))); }
+    }
+    err("Couldn't save your password: " + (lastErr && lastErr.message || lastErr));
   }
   signOut() {
     try { localStorage.removeItem(SS_AUTH_KEY); } catch (e) {}
@@ -1156,7 +1222,7 @@ class Component extends DCLogic {
   }
   validId(x) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x) || /^[a-z0-9._-]{2,32}$/.test(x) && x === "admin"; }
   tempPw() { const c = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789", r = crypto.getRandomValues(new Uint8Array(12)); return Array.from(r).map(b => c[b % c.length]).join(""); }
-  async mkUser(name, role, pw, full) { const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, "0")).join(""); return Object.assign({ name, role: role === "admin" ? "admin" : "user", salt, hash: await this.hashPw(pw, salt) }, full ? { full } : {}); }
+  async mkUser(name, role, pw, full, must) { const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, "0")).join(""); return Object.assign({ name, role: role === "admin" ? "admin" : "user", salt, hash: await this.hashPw(pw, salt) }, full ? { full } : {}, must ? { mustChange: true } : {}); }
   parseEmails(txt) { return [...new Set(String(txt || "").split(/[\s,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean))]; }
   async importEmployees() {
     const s = this.state; if (s.usersBusy) return;
@@ -1172,7 +1238,7 @@ class Component extends DCLogic {
     if (!fresh.length) return this.setState({ usersMsg: "All " + clean.length + " people already have accounts.", usersErr: false });
     this.setState({ usersBusy: true, usersMsg: "Creating " + fresh.length + " accounts…", usersErr: false });
     const rows = [], recs = [];
-    for (const x of fresh) { const pw = this.tempPw(); recs.push(await this.mkUser(x.email, "user", pw, x.name)); rows.push({ email: x.email, pass: pw, name: x.name }); }
+    for (const x of fresh) { const pw = this.tempPw(); recs.push(await this.mkUser(x.email, "user", pw, x.name, true)); rows.push({ email: x.email, pass: pw, name: x.name }); }
     this.setState({ usersBusy: false });
     await this.saveUsers([...s.users, ...recs], "Added " + fresh.length + " user" + (fresh.length === 1 ? "" : "s") + ".");
     if (!this.state.usersErr) this.setState({ bulkResult: rows, bulkSkipped: [clean.length - fresh.length ? (clean.length - fresh.length) + " already had an account" : "", (list || []).length > clean.length + 0 && (list || []).length - clean.length > 0 ? ((list || []).length - clean.length) + " rows skipped (blank, invalid or repeated)" : ""].filter(Boolean).join(". ") });
@@ -1219,7 +1285,7 @@ class Component extends DCLogic {
     if (!fresh.length) return this.setState({ usersMsg: bad.length ? "No valid new emails. Check: " + bad.slice(0, 3).join(", ") : "Everyone listed already has an account.", usersErr: true });
     this.setState({ usersBusy: true, usersMsg: "Creating " + fresh.length + " user" + (fresh.length === 1 ? "" : "s") + "…", usersErr: false });
     const rows = [], recs = [];
-    for (const e of fresh) { const pw = this.tempPw(); recs.push(await this.mkUser(e, s.bulkRole, pw)); rows.push({ email: e, pass: pw }); }
+    for (const e of fresh) { const pw = this.tempPw(); recs.push(await this.mkUser(e, s.bulkRole, pw, "", true)); rows.push({ email: e, pass: pw }); }
     this.setState({ usersBusy: false });
     await this.saveUsers([...s.users, ...recs], "Added " + fresh.length + " user" + (fresh.length === 1 ? "" : "s") + ".");
     if (!this.state.usersErr) this.setState({ bulkText: "", bulkResult: rows, bulkSkipped: [dup.length ? dup.length + " already had an account" : "", bad.length ? "Skipped invalid: " + bad.join(", ") : ""].filter(Boolean).join(". ") });
@@ -1231,7 +1297,7 @@ class Component extends DCLogic {
     if (s.newUPass && s.newUPass.length < 8) return this.setState({ usersMsg: "Password needs at least 8 characters, or leave it blank to generate one.", usersErr: true });
     const gen = !s.newUPass, pw0 = s.newUPass || this.tempPw();
     const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, "0")).join("");
-    const rec = { name, role: s.newURole === "admin" ? "admin" : "user", salt, hash: await this.hashPw(pw0, salt) };
+    const rec = Object.assign({ name, role: s.newURole === "admin" ? "admin" : "user", salt, hash: await this.hashPw(pw0, salt) }, gen ? { mustChange: true } : {});
     await this.saveUsers([...s.users.filter(u => u.name !== name), rec], "Saved " + name + (gen ? ". Password: " + pw0 : "."));
   }
   nextFileName() { const names = ["index.html", "index-v2.html"].concat(this.state.htmlFiles.map(f => f.name)); let k = 1; while (names.includes("index-" + k + ".html")) k++; return "index-" + k + ".html"; }
@@ -2343,7 +2409,7 @@ class Component extends DCLogic {
       changesLabel: "Changes" + (changed.length ? " (" + changed.length + ")" : ""),
       openChanges: () => this.setState(Object.assign({ modal: "changes", picking: false }, closeAll)),
       openDesign: () => this.setState(Object.assign({ modal: "settings", stgTab: "design", picking: false }, closeAll)),
-      openAccount: () => this.setState(Object.assign({ modal: "settings", stgTab: "account", picking: false }, closeAll)),
+      openAccount: () => this.setState(Object.assign({ modal: "settings", stgTab: "account", picking: false, acctOpen: false }, closeAll)),
       stgOpen: s.modal === "settings", stgInitials: ((s.auth ? s.auth.name : "?").slice(0, 2)).toUpperCase(), stgRole: s.auth ? (s.auth.role === "admin" ? "Admin" : "User") : "", stgExp: s.auth ? new Date(s.auth.exp).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "",
       ...Object.fromEntries(["account", "claude", "git", "design", "users"].flatMap(k => [["stgTab_" + k, ((!!s.auth && s.auth.role === "admin") ? s.stgTab : "account") === k], ["stgBg_" + k, ((!!s.auth && s.auth.role === "admin") ? s.stgTab : "account") === k ? "#E8E9EA" : "transparent"], ["stgGo_" + k, () => { this.setState({ stgTab: k }); if (k === "users") this.loadUsers(); }]])),
       closeModal: () => this.setState({ modal: null, stgDraft: null }),
@@ -2381,10 +2447,13 @@ class Component extends DCLogic {
           shareNameHint: (() => { const v = (s.shareName || "").trim(), sl = this.shareSlug(); return v ? (sl ? "Saved as " + sl + ".html. A number is added if the name is taken." : "Use letters, numbers and dashes.") : "Letters, numbers and dashes only."; })()
         });
       })(), stop: e => e.stopPropagation(),
+      pwOpen: !!s.pwStep && !s.auth, pwName: s.pwStep ? s.pwStep.name : "", pwNew: s.pwNew, pwNew2: s.pwNew2, onPwNew: e => this.setState({ pwNew: e.target.value, pwErr: "" }), onPwNew2: e => this.setState({ pwNew2: e.target.value, pwErr: "" }),
+      onPwKey: e => { if (e.key === "Enter") this.submitNewPw(); }, hasPwErr: !!s.pwErr, pwErr: s.pwErr, pwBtn: s.pwBusy ? "Saving…" : "Save password", pwBtnOpacity: s.pwBusy ? .6 : 1, submitNewPw: () => this.submitNewPw(), pwNoToken: s.pwNoToken,
+      continueNow: () => { if (s.pwStep) this.finishLogin(s.pwStep.name, s.pwStep.role); }, pwCancel: () => { this._tmp = null; this.setState({ authStep: "email", pwStep: null, pwNew: "", pwNew2: "", pwErr: "" }); },
       locked: !s.auth, isAdmin: !!s.auth && s.auth.role === "admin", authName: s.auth ? s.auth.name : "",
-      authUser: s.authUser, authPass: s.authPass, authErr: s.authErr, hasAuthErr: !!s.authErr, authBtn: s.authBusy ? "Signing in…" : "Sign in", authOpacity: s.authBusy ? .6 : 1,
-      onAuthUser: e => this.setState({ authUser: e.target.value }), onAuthPass: e => this.setState({ authPass: e.target.value }), onAuthKey: e => { if (e.key === "Enter") this.login(); },
-      login: () => this.login(), signOut: () => this.signOut(),
+      authUser: s.authUser, authPass: s.authPass, authErr: s.authErr, hasAuthErr: !!s.authErr, isEmailStep: s.authStep !== "password", isPassStep: s.authStep === "password", changeEmail: () => this.setState({ authStep: "email", authPass: "", authErr: "" }), authGo: () => s.authStep === "password" ? this.login() : this.checkEmail(), authBtn: s.authBusy ? (s.authStep === "password" ? "Signing in…" : "Checking…") : (s.authStep === "password" ? "Sign in" : "Continue"), authOpacity: s.authBusy ? .6 : 1,
+      onAuthUser: e => this.setState({ authUser: e.target.value }), onAuthPass: e => this.setState({ authPass: e.target.value }), onAuthKey: e => { if (e.key === "Enter") (s.authStep === "password" ? this.login() : this.checkEmail()); },
+      login: () => this.login(), signOut: () => { this.setState({ acctOpen: false }); this.signOut(); }, acctOpen: !!s.acctOpen, toggleAcct: () => this.setState({ acctOpen: !s.acctOpen }), closeAcct: () => this.setState({ acctOpen: false }),
       openUsers: () => { this.setState(Object.assign({ modal: "settings", stgTab: "users" }, closeAll)); this.loadUsers(); },
       usersFileLabel: SS_USERS_FILE + " in " + s.pagesRepo,
       userRows: (s.users.some(u => u.name === "admin") ? [] : [{ name: "admin", role: "super admin · built-in", rmVis: "hidden", remove: () => {} }]).concat(s.users.map(u => ({ name: u.name, role: u.role, rmVis: u.name === (s.auth && s.auth.name) ? "hidden" : "visible", remove: () => this.saveUsers(s.users.filter(x => x.name !== u.name), "Removed " + u.name + ".") }))),
@@ -2521,7 +2590,7 @@ class Component extends DCLogic {
       dragCursor: float ? "move" : "default", 
       wideHead: s.vw >= 900, narrowHead: s.vw < 900, moreOpen: s.moreOpen, moreBg: s.moreOpen ? "rgba(255,255,255,.14)" : "transparent",
       toggleMore: () => this.setState(Object.assign({}, closeAll, { moreOpen: !s.moreOpen })),
-      zoomHidden: s.vw < 980,
+      zoomHidden: s.vw < 980, lblDisp: s.vw < 1000 ? "none" : "inline",
       toggleGit: () => this.setState(Object.assign({}, closeAll, { gitOpen: !s.gitOpen })), gitOpen: s.gitOpen,
       gitBtnBg: s.gitOpen ? "rgba(255,255,255,.14)" : "transparent",
       gitDot: !s.gitToken ? "rgba(255,255,255,.35)" : s.gitErr ? "#FF8A80" : s.gitBusy ? "#FFD666" : "#73D13D",
