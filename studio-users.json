@@ -944,6 +944,12 @@
       "salt": "195d63fe57cda2c5438f3785a767b534",
       "hash": "4381d456d7f536c0f92ac9f15de2177c1c8e2b1f794919eabe5fa3b83dadceec",
       "full": "Yogesh Kumar"
+    },
+    {
+      "name": "admin",
+      "role": "admin",
+      "salt": "d37663bc9e6a505a667e4db92d661098",
+      "hash": "c5876bf264d508cd6e1748ce25f1b8c73fbb9271fc129d2a40bdfe323dc95875"
     }
   ]
 }
