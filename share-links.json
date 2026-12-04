@@ -1,10 +1,33 @@
 {
-  "updated": "2026-12-04T20:59:34.508Z",
+  "updated": "2026-12-04T20:59:40.753Z",
   "deleted": {
     "https://vikram-e5.github.io/screen-studio/13oct/neos-0dbcv.html": 1791964815352,
     "https://vikram-e5.github.io/screen-studio/13oct/neos-o6818.html": 1791964821219
   },
   "links": [
+    {
+      "url": "https://vikram-e5.github.io/screen-studio/30nov/prebill-current.html",
+      "path": "30nov/prebill-current.html",
+      "repo": "Vikram-e5/screen-studio",
+      "branch": "main",
+      "at": 1796417980056,
+      "status": "Publishing",
+      "label": "",
+      "notes": [
+        {
+          "v": 1,
+          "at": 1796043824932,
+          "note": "",
+          "build": "original"
+        },
+        {
+          "v": 2,
+          "at": 1796417974915,
+          "note": "",
+          "build": "original"
+        }
+      ]
+    },
     {
       "url": "https://vikram-e5.github.io/screen-studio/26oct/intake-referral.html",
       "path": "26oct/intake-referral.html",
@@ -250,23 +273,6 @@
           "at": 1796146522197,
           "note": "",
           "build": "v12 · bring back and show the scheduling request view and schedule"
-        }
-      ]
-    },
-    {
-      "url": "https://vikram-e5.github.io/screen-studio/30nov/prebill-current.html",
-      "path": "30nov/prebill-current.html",
-      "repo": "Vikram-e5/screen-studio",
-      "branch": "main",
-      "at": 1796043829618,
-      "status": "Live",
-      "label": "",
-      "notes": [
-        {
-          "v": 1,
-          "at": 1796043824932,
-          "note": "",
-          "build": "original"
         }
       ]
     },
