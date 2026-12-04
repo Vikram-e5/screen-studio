@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html><head>
-<script type="application/json" id="ss-release-notes">[{"v":1,"at":1795197272114,"note":"","build":"original"},{"v":2,"at":1795197703818,"note":"","build":"original"},{"v":3,"at":1795235034202,"note":"","build":"original"},{"v":4,"at":1796419321436,"note":"","build":"original"},{"v":5,"at":1796419576865,"note":"","build":"original"},{"v":6,"at":1796420196312,"note":"","build":"original"},{"v":7,"at":1796420667961,"note":"","build":"original"}]</script>
+<script type="application/json" id="ss-release-notes">[{"v":1,"at":1795197272114,"note":"","build":"original"},{"v":2,"at":1795197703818,"note":"","build":"original"},{"v":3,"at":1795235034202,"note":"","build":"original"},{"v":4,"at":1796419321436,"note":"","build":"original"},{"v":5,"at":1796419576865,"note":"","build":"original"},{"v":6,"at":1796420196312,"note":"","build":"original"},{"v":7,"at":1796420667961,"note":"","build":"original"},{"v":8,"at":1796420888913,"note":"","build":"original"}]</script>
 <script>(function(){
 var el=document.getElementById('ss-release-notes');if(!el)return;var n;try{n=JSON.parse(el.textContent)}catch(e){return}if(!n||!n.length)return;
 function fmt(t){try{return new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return''}}
@@ -239,12 +239,12 @@ button{font-family:inherit}
 </head>
 <body>
 <template id="__bundler_thumbnail"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" rx="14" fill="#1C2D42"/><rect x="30" y="42" width="14" height="36" rx="3" fill="#4C9FD1"/><rect x="53" y="32" width="14" height="46" rx="3" fill="#61AA6B"/><rect x="76" y="52" width="14" height="26" rx="3" fill="#F8C87C"/></svg></template>
-<div id="root"><div class="__ld" style="position:fixed;inset:0;background:linear-gradient(to right,rgb(56,71,90) 0%,rgb(28,45,66) 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:Roboto,system-ui,sans-serif"><div style="width:34px;height:34px;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:omSpin .9s linear infinite"></div><div style="color:rgba(255,255,255,.9);font:400 14px/20px Roboto,sans-serif">Loading Neos…</div><div class="__ldmsg" style="color:rgba(255,255,255,.5);font:400 12px/18px Roboto,sans-serif;max-width:560px;text-align:center">Preparing screens on first load</div></div></div>
+<div id="root"><div class="__ld" style="position:fixed;inset:0;background:linear-gradient(to right,rgb(56,71,90) 0%,rgb(28,45,66) 100%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:Roboto,system-ui,sans-serif"><div style="width:34px;height:34px;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:omSpin .9s linear infinite"></div><div style="color:rgba(255,255,255,.9);font:400 14px/20px Roboto,sans-serif">Loading Neos…</div><div id="__preloadMsg" style="color:rgba(255,255,255,.5);font:400 12px/18px Roboto,sans-serif">Preparing screens…</div></div></div>
 <style>@keyframes omSpin{to{transform:rotate(360deg)}}</style>
 <script>
 (function(){
   var errs=[];
-  function show(){ var r=document.getElementById("root"); if(!r||!r.querySelector(".__ld")) return; var d=r.querySelector(".__ldmsg"); if(d) d.textContent=errs.length?("Load problem: "+errs.slice(0,3).join(" | ")):"Still loading — check your connection and refresh."; }
+  function show(){ var r=document.getElementById("root"); if(!r||!r.querySelector(".__ld")) return; var d=document.getElementById("__preloadMsg")||r.querySelector(".__ld").lastElementChild; if(d) d.textContent=errs.length?("Load problem: "+errs.slice(0,3).join(" | ")):"Still loading — check your connection and refresh."; }
   window.addEventListener("error",function(e){ errs.push((e.filename?e.filename.split("/").pop()+": ":"")+(e.message||"script failed")); show(); },true);
   window.addEventListener("unhandledrejection",function(e){ errs.push(String(e.reason&&e.reason.message||e.reason)); show(); });
   setTimeout(show,12000);
@@ -16654,7 +16654,7 @@ ReactDOM.createRoot(host).render(<AIBar />);
 </script>
 <script type="text/babel">
 window.__omRoot = ReactDOM.createRoot(document.getElementById("root"));
-window.__renderApp = () => { try { window.__omRoot.render(<Prototype />); } catch(e){ console.error(e); var m=document.querySelector(".__ldmsg"); if(m) m.textContent="Render failed: "+e.message; } };
+window.__renderApp = () => { try { window.__omRoot.render(<Prototype />); } catch(e){ console.error(e); var m=document.getElementById("__preloadMsg")||(document.querySelector(".__ld")||{}).lastElementChild; if(m) m.textContent="Render failed: "+e.message; } };
 window.__ssStart && window.__ssStart();
 </script>
 <script>
