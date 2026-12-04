@@ -1,10 +1,27 @@
 {
-  "updated": "2026-12-04T21:48:59.319Z",
+  "updated": "2026-12-04T21:50:24.997Z",
   "deleted": {
     "https://vikram-e5.github.io/screen-studio/13oct/neos-0dbcv.html": 1791964815352,
     "https://vikram-e5.github.io/screen-studio/13oct/neos-o6818.html": 1791964821219
   },
   "links": [
+    {
+      "url": "https://vikram-e5.github.io/screen-studio/5dec/neos-pkpl3.html",
+      "path": "5dec/neos-pkpl3.html",
+      "repo": "Vikram-e5/screen-studio",
+      "branch": "main",
+      "at": 1796421024990,
+      "status": "Publishing",
+      "label": "",
+      "notes": [
+        {
+          "v": 1,
+          "at": 1796421017905,
+          "note": "",
+          "build": "original"
+        }
+      ]
+    },
     {
       "url": "https://vikram-e5.github.io/screen-studio/20nov/collections.html",
       "path": "20nov/collections.html",
