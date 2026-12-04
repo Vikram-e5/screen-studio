@@ -1,10 +1,45 @@
 {
-  "updated": "2026-12-04T21:21:49.638Z",
+  "updated": "2026-12-04T21:22:08.170Z",
   "deleted": {
     "https://vikram-e5.github.io/screen-studio/13oct/neos-0dbcv.html": 1791964815352,
     "https://vikram-e5.github.io/screen-studio/13oct/neos-o6818.html": 1791964821219
   },
   "links": [
+    {
+      "url": "https://vikram-e5.github.io/screen-studio/20nov/collections.html",
+      "path": "20nov/collections.html",
+      "repo": "Vikram-e5/screen-studio",
+      "branch": "main",
+      "at": 1796419328157,
+      "status": "Publishing",
+      "label": "",
+      "notes": [
+        {
+          "v": 1,
+          "at": 1795197272114,
+          "note": "",
+          "build": "original"
+        },
+        {
+          "v": 2,
+          "at": 1795197703818,
+          "note": "",
+          "build": "original"
+        },
+        {
+          "v": 3,
+          "at": 1795235034202,
+          "note": "",
+          "build": "original"
+        },
+        {
+          "v": 4,
+          "at": 1796419321436,
+          "note": "",
+          "build": "original"
+        }
+      ]
+    },
     {
       "url": "https://vikram-e5.github.io/screen-studio/30nov/prebill-current.html",
       "path": "30nov/prebill-current.html",
@@ -339,35 +374,6 @@
         {
           "v": 1,
           "at": 1795611079991,
-          "note": "",
-          "build": "original"
-        }
-      ]
-    },
-    {
-      "url": "https://vikram-e5.github.io/screen-studio/20nov/collections.html",
-      "path": "20nov/collections.html",
-      "repo": "Vikram-e5/screen-studio",
-      "branch": "main",
-      "at": 1795235041245,
-      "status": "Live",
-      "label": "",
-      "notes": [
-        {
-          "v": 1,
-          "at": 1795197272114,
-          "note": "",
-          "build": "original"
-        },
-        {
-          "v": 2,
-          "at": 1795197703818,
-          "note": "",
-          "build": "original"
-        },
-        {
-          "v": 3,
-          "at": 1795235034202,
           "note": "",
           "build": "original"
         }
