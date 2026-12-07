@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-07T14:02:29.526Z",
+  "updated": "2026-12-07T14:03:24.292Z",
   "deleted": {
     "https://vikram-e5.github.io/screen-studio/13oct/neos-0dbcv.html": 1791964815352,
     "https://vikram-e5.github.io/screen-studio/13oct/neos-o6818.html": 1791964821219
@@ -10,7 +10,7 @@
       "path": "26oct/intake-referral.html",
       "repo": "Vikram-e5/screen-studio",
       "branch": "main",
-      "at": 1796650997029,
+      "at": 1796652202793,
       "status": "Publishing",
       "label": "",
       "notes": [
@@ -205,6 +205,12 @@
           "at": 1796650987080,
           "note": "f2f changes",
           "build": "v12 · bring back and show the scheduling request view and schedule"
+        },
+        {
+          "v": 33,
+          "at": 1796652158314,
+          "note": "f2f changes and manage columns",
+          "build": "original"
         }
       ],
       "file": "",
