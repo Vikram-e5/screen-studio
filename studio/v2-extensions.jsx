@@ -816,6 +816,10 @@ function F2F_CHARTS(rows, { navIds }) {
   const reasons = {}; rows.filter(r=>r.req==="Not Met").forEach(r => fk(r).forEach(k => { const subs = F2F_SUBS[k]; const lbl = subs[hsh(r.name + k) % subs.length]; const cat = F2F_CATS.find(c => c[0] === k); (reasons[lbl] = reasons[lbl] || { label:lbl, color:cat[2], cat:cat[1], rs:[] }).rs.push(r); }));
   const top = Object.values(reasons).sort((a, b) => b.rs.length - a.rs.length).slice(0, 10).map(x => ({ label:x.label + " - " + x.rs.length, value:x.rs.length, color:x.color, rs:x.rs }));
   const used = F2F_CATS.filter(c => Object.values(reasons).some(x => x.cat === c[1]));
+  const fp = (r) => r.req === "Met" ? hsh(r.name + "fp") % 4 !== 0 : false;
+  const fpm = ms.map(m => { const met = m.rows.filter(fp), notmet = m.rows.filter(x => !fp(x)); return { label:m.label, values:{ met:met.length, notmet:notmet.length }, rs:{ met, notmet } }; });
+  const fpAll = rows.length, fpMet = rows.filter(fp).length, fpRate = pctOf(fpMet, fpAll);
+  const fpMax = Math.max(4, Math.ceil(Math.max(1, ...fpm.map(d => d.values.met + d.values.notmet)) / 4) * 4);
   const bodyP = { paddingTop:10 };
   return (
     <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:18 }}>
@@ -824,6 +828,9 @@ function F2F_CHARTS(rows, { navIds }) {
       </DashCard>
       <DashCard title="F2F Audit Failures By Criteria" style={{ height:340 }} bodyStyle={bodyP}>
         <GroupedBarChart data={crit.length ? crit : [{ label:"—", values:{} }]} series={cSeries} max={cMax} step={cMax / 4} yLabel="Percentage" onBar={(d, k) => navIds(d.label + " · Failed Criteria: " + F2F_CATS.find(c => c[0] === k)[1], d.rs[k])} barW={Math.max(6, Math.min(56, Math.floor(66 / Math.max(1, crit.length))))} />
+      </DashCard>
+      <DashCard title="F2F First-Pass Audit Outcome (before rerun / update)" legend={<div style={{ display:"flex", alignItems:"center", gap:16 }}><span style={{ font:`500 13px/18px ${F}`, color:"#3A424A" }}>First-pass Met rate: {fpRate}% ({fpMet} of {fpAll})</span><ChartLegend series={oSeries} /></div>} style={{ height:340, gridColumn:"1 / -1" }} bodyStyle={bodyP}>
+        <StackedBarChart data={fpm.length ? fpm : [{ label:"—", values:{} }]} series={oSeries} max={fpMax} step={fpMax / 4} yLabel="Encounters" onBar={(d, k) => navIds(d.label + " · First-pass: " + (k === "met" ? "Met" : "Not Met"), d.rs[k])} barW={Math.max(16, Math.min(120, Math.floor(900 / Math.max(1, fpm.length))))} />
       </DashCard>
       <DashCard title="Top F2F Audit Failure Reason" legend={<ChartLegend series={used.map(c => ({ name:c[1], color:c[2] }))} />} style={{ height: Math.max(300, 150 + top.length * 36), gridColumn:"1 / -1" }} bodyStyle={bodyP}>
         {top.length ? <HBarChart data={top} xLabel="No. Of Records" labelW={300} onBar={d => navIds("Failure Reason: " + d.label, d.rs)} /> : <div style={{ padding:24, font:`400 14px/20px ${F}`, color:"#8A94A6" }}>No failed audits in this period</div>}
@@ -1121,11 +1128,11 @@ function V2Dash({ kind, cfg, mode, modes, onMode }) {
                   </div>
                 </div>
               </DashCard>
-              {!cfg.noBottomCharts && <DashCard title="Open Item Aging" info style={{ height:294, ...vo(2) }} bodyStyle={chartBody}>
-                <SimpleBarChart data={aging} max={agMax} step={agMax / 4} yLabel="Open Records" color="#F87D7C" barW={46} xLabel="Days" onBar={d => navIds("Open Item Aging: " + d.label, d.rs)} />
+              {!cfg.noBottomCharts && <DashCard title={isV ? "Pending Response Time" : "Open Item Aging"} info style={{ height:294, ...vo(2) }} bodyStyle={chartBody}>
+                <SimpleBarChart data={aging} max={agMax} step={agMax / 4} yLabel="Open Records" color="#F87D7C" barW={46} xLabel="Days" onBar={d => navIds((isV ? "Pending Response Time" : "Open Item Aging") + ": " + d.label, d.rs)} />
               </DashCard>}
-              {!cfg.noBottomCharts && cfg.kind === "vpoc" && <DashCard title="VPOC Turn Around Time" info style={{ height:294, ...vo(1) }} bodyStyle={chartBody}>
-                <SimpleBarChart data={tat} max={tatMax} step={tatMax / 4} yLabel="No. Of Records" xLabel="Days" color="#4C9FD1" barW={46} onBar={d => navIds("VPOC Turn Around Time: " + d.label, d.rs)} />
+              {!cfg.noBottomCharts && cfg.kind === "vpoc" && <DashCard title="Completed Response Time" info style={{ height:294, ...vo(1) }} bodyStyle={chartBody}>
+                <SimpleBarChart data={tat} max={tatMax} step={tatMax / 4} yLabel="No. Of Records" xLabel="Days" color="#4C9FD1" barW={46} onBar={d => navIds("Completed Response Time: " + d.label, d.rs)} />
               </DashCard>}
               {!cfg.noBottomCharts && <DashCard title={cfg.breakdown.title} info style={{ height:294, ...vo(4) }} bodyStyle={chartBody}>
                 <SimpleBarChart data={bd.length ? bd : [{ label:"—", value:0 }]} max={bdMax} step={bdMax / 4} yLabel="No. Of Records" color="#4C9FD1" barW={36} onBar={d => d.rs && navIds(cfg.breakdown.title + ": " + d.full, d.rs)} />

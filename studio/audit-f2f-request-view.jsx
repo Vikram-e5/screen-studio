@@ -35,7 +35,7 @@ const F2F_COLS = [
   { key:"fu", label:"Follow-up", grid:"140px", align:"center" },
   { key:"details", label:"View Details", grid:"72px", align:"center" },
   { key:"reviewed", label:"Reviewed?", grid:"70px", align:"center" },
-  { key:"rerun", label:"Rerun", grid:"96px", align:"center" },
+  { key:"rerun", label:"Audit rerun count", grid:"96px", align:"center" },
   { key:"ehrUpd", label:"EHR Update", grid:"84px", align:"center", info:true },
 ];
 const F2F_GRID = F2F_COLS.map(c=>c.grid).join(" ");
@@ -1333,10 +1333,11 @@ const F2F_AL_COLS = [
   { key:"reason", label:"Reason", w:"minmax(160px,1.5fr)", sort:false },
   { key:"haltedAt", label:"Execution halted at", w:"minmax(125px,1.15fr)", sort:false },
   { key:"action", label:"Action required", w:"minmax(120px,1.1fr)", sort:false },
-  { key:"rerun", label:"Rerun", w:"90px", sort:false, align:"center" },
+  { key:"rerunBy", label:"Rerun by", w:"minmax(110px,1fr)", sort:false },
+  { key:"rerun", label:"Retry", w:"90px", sort:false, align:"center" },
 ];
 const F2F_AL_GRID = F2F_AL_COLS.map(c=>c.w).join(" ");
-const F2F_AL_MIN_WIDTH = 1250;
+const F2F_AL_MIN_WIDTH = 1380;
 function F2FALHeader({ sortKey, sortDir, onSort }) {
   return (
     <div style={{display:"grid",gridTemplateColumns:F2F_AL_GRID,alignItems:"stretch",background:"#f8fafc",borderBottom:"1px solid #e2e8f0",minHeight:44,minWidth:F2F_AL_MIN_WIDTH,padding:"0 12px",gap:6}}>
@@ -1370,6 +1371,7 @@ function F2FALRow({ row, onRerun }) {
       <div style={{...wrapCell,color:att?"#D6392C":"#94a3b8"}}>{row.reason}</div>
       <div style={{...wrapCell,color:att?"#334155":"#94a3b8"}}>{row.haltedAt}</div>
       <div style={{...wrapCell,color:att?"#334155":"#94a3b8"}}>{row.action}</div>
+      <div style={{...cell,color:row.rerunBy==="—"?"#94a3b8":"#333333"}}>{row.rerunBy}</div>
       <div style={{...cell,justifyContent:"center",position:"sticky",right:-12,background:"#fff",boxShadow:"-8px 0 8px -6px rgba(15,23,42,.14)",paddingRight:14,zIndex:2}}>
         
         <span title={row.rerunCount+(row.rerunCount===1?" rerun":" reruns")+" so far"} style={{minWidth:24,height:22,padding:"0 6px",boxSizing:"border-box",borderRadius:10,background:row.rerunCount?"#E6F4FF":"#f1f5f9",color:row.rerunCount?"#1677FF":"#94a3b8",font:"500 12px/22px Roboto",textAlign:"center"}}>{String(row.rerunCount).padStart(2,"0")}</span>
@@ -1390,7 +1392,7 @@ function F2FCenterAutomationLogView({ rows }) {
     const cnt = (rr||0) + (biz==="met" ? 0 : i%3);
     const status = rr ? "in-progress" : biz==="met" ? "completed" : biz==="delayed" ? "in-progress" : "needs-attention";
     const att = status==="needs-attention";
-    return { ...r, _i:i, ref:"REFF2"+String(r.mrn||"0000").slice(-6)+String(i+1).padStart(2,"0"), status, rerunCount:cnt, trigger:r.trigger||"485",
+    return { ...r, _i:i, ref:"REFF2"+String(r.mrn||"0000").slice(-6)+String(i+1).padStart(2,"0"), status, rerunCount:cnt, rerunBy:cnt?["Ethan Hunt","Fiona Gallagher","E5 Agent","System (auto-retry)"][i%4]:"—", trigger:r.trigger||"485",
       ts:(r.auditDate||"")+" 09:04 AM", te:status==="in-progress"?"—":(r.auditDate||"")+" 09:11 AM",
       reason:att?(biz==="unmet"?"F2F encounter requirements not met":"Unable to fetch documentation for audit"):"—",
       haltedAt:att?"Validate F2F encounter against rules":"—", action:att?"Audit the record manually":"—" };
@@ -4061,7 +4063,7 @@ function PBAutomationLogView({ patient, onRefClick }) {
       <div style={{font:"400 13px/18px Roboto",color:"#3A424A",marginTop:8,marginBottom:16}}>Transaction Status of Pre-Bill Audit Workflows</div>
       <div style={{overflowX:"auto"}}>
         <table style={{borderCollapse:"collapse",width:"100%",minWidth:900}}>
-          <thead><tr>{["Ref ID","MRN","Patient Name","Audit Type","Start Time","End Time","AT Status","Reason","Execution halted at","Action required"].map(h=><th key={h} style={hd}>{h}</th>)}</tr></thead>
+          <thead><tr>{["Ref ID","MRN","Patient Name","Audit Type","Start Time","End Time","AT Status","Reason","Execution halted at","Action required","Rerun by"].map(h=><th key={h} style={hd}>{h}</th>)}</tr></thead>
           <tbody>{rows.map((r,i)=>(
             <tr key={i} style={{background:i%2===0?"#fff":"#fafafa"}}>
               <td style={{...td,color:"#1677FF",fontWeight:500,cursor:onRefClick?"pointer":"default"}} onClick={()=>onRefClick && onRefClick(r)}>{r.ref}</td>
@@ -4073,6 +4075,7 @@ function PBAutomationLogView({ patient, onRefClick }) {
               <td style={{...td,whiteSpace:"normal",maxWidth:260,color:r.status==="needs-attention"?"#D6392C":"#94a3b8"}}>{r.reason}</td>
               <td style={{...td,whiteSpace:"normal",maxWidth:220,color:r.status==="needs-attention"?"#334155":"#94a3b8"}}>{r.haltedAt}</td>
               <td style={{...td,whiteSpace:"normal",maxWidth:200,color:r.status==="needs-attention"?"#334155":"#94a3b8"}}>{r.action}</td>
+              <td style={{...td,color:"#94a3b8"}}>—</td>
             </tr>
           ))}</tbody>
         </table>

@@ -51,7 +51,7 @@ const RPT_SERVICES = [
   { key:"f2f", label:"F2F Audit", sections:["audit_f2f"], filters:["date","branch","auditor"],
     cols: rptCols(["Patient Name","MRN","Branch","SOC","Audit Date","F2F Encounter Date","F2F Encounter Due Date","Days Remaining","F2F Status","Rerun Status","Rerun Performed By","Rerun Time","F2F Status After Rerun","Rerun Attempt","Review Status","Reviewed By","Reviewed Status","AT Status","Reason"]) },
   { key:"vpoc", label:"Verbal POC Audit", sections:["audit_vpoc"], filters:["date","branch","oasisType","vpocStatus"],
-    cols: rptCols(["Patient Name","MRN","Branch","Episode ID","HCHB Stage Name","Visit Code","OASIS Type","OASIS Date","Approval Date","Evaluation Init Date","Resp. Aging","VPOC Status","EHR Sync","AT Status"]) },
+    cols: rptCols(["Patient Name","MRN","Branch","Episode ID","HCHB Stage Name","Visit Code","OASIS Type","OASIS Date","Approval Date","Evaluation Init Date","Time to Response","VPOC Status","EHR Sync","AT Status"]) },
   { key:"prebill", label:"Pre-Bill Audit", sections:["audit_prebill"], filters:["date","branch","auditResult"],
     cols: rptCols(["Name","MRN","Branch","SOC","Audit Trigger","Audit Date","Pre-Bill Audit Results","AT Status"],
                   ["Audit Type","Reason","Execution halted at","Action required"]) },

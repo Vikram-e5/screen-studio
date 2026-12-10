@@ -23,7 +23,7 @@ const VPE_ROWS = _VP.map((r,i)=>({ visitCode:VPE_CODES[r[6]][i%VPE_CODES[r[6]].l
 VPE_ROWS.forEach(r=>{ if(r.at!=="warning") return; const tech={v13:"Unable to open VPOC note in HCHB - session timed out",v16:"HCHB login failed during note extraction"}[r.id]; if(tech){ r.atReason=tech; r.naGroup="failed"; } else r.naGroup="terminated"; r.naReason=r.atReason||"Reason not recorded"; });
 const vpeDt = s=>{ const m=/^(\d\d)\/(\d\d)\/(\d\d)$/.exec(s||""); return m?new Date(2000+ +m[3],+m[1]-1,+m[2]):null; };
 VPE_ROWS.forEach((r,i)=>{ if(r.vpoc==="exception") r.statusUpdated = vpeAdd(r.evalInitDate, 2 + (i%4)); const a = vpeDt(r.evalInitDate), b = vpeDt(r.vpoc==="exception" ? r.statusUpdated : r.approvalDate); r.respAging = (a && b) ? Math.max(0, Math.round((b-a)/864e5)) : null; });
-VPE_ROWS.forEach(r=>{ r.respAgingCalc=r.respAging; if(r.name==="Darrell Steward") r.respAging=null; if(r.id==="v3") r.respAging=1; if(r.name==="Marvin Mckinney") r.ehr={...r.ehr,note:"dash"}; });
+VPE_ROWS.forEach(r=>{ r.respAgingCalc=r.respAging; if(r.id==="v3") r.respAging=1; if(r.respAging==null){ const pe=VPE_ROWS.map(x=>vpeDt(x.evalInitDate)).filter(Boolean), a=vpeDt(r.evalInitDate); r.respAging = a ? Math.max(0, Math.round((Math.max(...pe)-a)/864e5)) : null; } if(r.name==="Marvin Mckinney") r.ehr={...r.ehr,note:"dash"}; });
 const vpeNA = (rows)=>{ const b={terminated:{},failed:{}}; rows.filter(r=>r.at==="warning"&&r.naGroup).forEach(r=>{ b[r.naGroup][r.naReason]=(b[r.naGroup][r.naReason]||0)+1; }); const p=o=>Object.keys(o).map(k=>[k,o[k]]).sort((x,y)=>y[1]-x[1]); return { manualReasons:[], termReasons:p(b.terminated), failReasons:p(b.failed) }; };
 if (typeof window !== "undefined") window.VPOC_EVAL_ROWS = VPE_ROWS;
 
@@ -300,7 +300,7 @@ const VPE_COLS = [
   { key:"oasisDate",    label:"OASIS Date",       grid:"minmax(84px,0.9fr)",  sortable:true },
   { key:"approvalDate", label:"Approval Date",    grid:"minmax(92px,0.9fr)",  sortable:true },
   { key:"evalInitDate", label:"Evaluation Init Date", grid:"minmax(120px,1.1fr)", sortable:true },
-  { key:"respAging",    label:"Resp. Aging",      grid:"84px",  sortable:true,  align:"center" },
+  { key:"respAging",    label:"Time to Response",      grid:"84px",  sortable:true,  align:"center" },
   { key:"vpoc",         label:"VPOC Status",      grid:"120px", sortable:true,  align:"center" },
   { key:"ehrSync",      label:"EHR Sync",         grid:"72px",  sortable:false, align:"center" },
   { key:"at",           label:"AT Status",        grid:"70px",  sortable:true,  align:"center" },
@@ -348,7 +348,7 @@ function VPETableRow({ row, reviewed, onReviewed, bulk, selected, onToggle, acce
       <div style={cell()}>{row.oasisDate}</div>
       <div style={cell()}>{row.approvalDate || VPE_DASH}</div>
       <div style={cell()} title="Evaluation Init Date">{row.evalInitDate}</div>
-      <div style={cell("center")} title={row.vpoc==="exception" ? "Evaluation Init Date to last status updated date ("+row.statusUpdated+")" : "Evaluation Init Date to Approval Date"}>{row.respAging==null ? VPE_DASH : row.respAging+(row.respAging===1?" day":" days")}</div>
+      <div style={cell("center")} title={row.vpoc==="exception" ? "Evaluation Init Date to last status updated date ("+row.statusUpdated+")" : row.vpoc==="approved" ? "Evaluation Init Date to Approval Date" : "Evaluation Init Date to latest evaluation date"}>{row.respAging==null ? VPE_DASH : row.respAging+(row.respAging===1?" day":" days")}</div>
       <div style={cell("center")}><VPEStatusPill kind={row.vpoc} /></div>
       <div style={cell("center")}><VPEEhrSync ehr={row.ehr} inprog={row.at==="hourglass"} /></div>
       <div style={cell("center")}><VPEATIcon tip notitle={row.id==="v3"} kind={row.at} reason={row.atReason} sub={row.atSub} /></div>
@@ -467,6 +467,7 @@ function vpeEhrFields(r){
   const vals=VPE_EHR_STAGES.map(([k])=>e[k]); const ok=vals.some(v=>v==="success")&&vals.every(v=>v==="success"||v==="dash"), bad=vals.some(v=>v==="failed"), dashAll=!ok&&!bad;
   return VPE_EHR_STAGES.map(([k,l])=>{ const st=VPE_EHR_ST[e[k]]; return [l, (!st||e[k]==="dash"||(dashAll&&e[k]!=="success"))?null:<span style={{display:"inline-flex",alignItems:"center",gap:6,font:"500 14px/18px Roboto",color:st.c}}><span style={{width:8,height:8,borderRadius:"50%",background:st.c}}></span>{st.l}</span>]; });
 }
+function vpeLogRow(r){ const i=(window.VPOC_EVAL_ROWS||[]).findIndex(x=>x.id===r.id); return { ...r, ref:"VPO"+String(i+1).padStart(10,"0"), event:"VPOC Evaluation Review" }; }
 function vpeValid(r){
   const p=s=>{ const m=/^(\d\d)\/(\d\d)\/(\d\d)$/.exec(s||""); return m?new Date(2000+ +m[3],+m[1]-1,+m[2]):null; };
   const o=p(r.oasisDate), a=p(r.approvalDate);
@@ -477,6 +478,7 @@ function vpeValid(r){
 function VPOCPatientInfo({ patient }) {
   const all = (window.VPOC_EVAL_ROWS||[]).filter(r=>r.name===(patient&&patient.name) || (patient&&patient.mrn&&r.mrn===patient.mrn));
   const focus = window.__vpocForDrawer && window.__vpocForDrawer.id;
+  const [logRow, setLogRow] = useVPE(null);
   const [open, setOpen] = useVPE(()=>{ const o={}; if(focus) o[focus]=true; else if(all[0]) o[all[0].id]=true; return o; });
   const L = {font:"400 13px/16px Roboto",color:"#64748b",marginBottom:6};
   const V = {font:"500 16px/22px Roboto",color:"#1f2937",display:"flex",alignItems:"center",gap:8,minHeight:26};
@@ -484,6 +486,8 @@ function VPOCPatientInfo({ patient }) {
   const atLabel = r => r.at==="thumb"?"Completed":r.at==="warning"?"Needs Attention":r.atSub==="Wait"?"Wait":"In Progress";
   return (
     <div style={{padding:"24px 28px 32px"}}>
+      {all.length>0 && <div style={{display:"flex",justifyContent:"flex-end",marginBottom:10}}><a href="#" onClick={e=>{ e.preventDefault(); const f=all.find(x=>x.id===focus)||all[0]; setLogRow(vpeLogRow(f)); }} style={{font:"400 13px/16px Roboto",color:"#1677FF",textDecoration:"none"}}>Automation Log</a></div>}
+      {logRow && <VPLDetail row={logRow} onClose={()=>setLogRow(null)} />}
       {all.length===0 && <div style={{padding:"40px 24px",textAlign:"center",font:"400 13px/18px Roboto",color:"#94a3b8",border:"1px solid #e2e8f0",borderRadius:6}}>No VPOC audit requests for this patient.</div>}
       {all.map(r=>{ const o=!!open[r.id]; return (
         <div key={r.id} style={{border:"1px solid #e2e8f0",borderRadius:6,marginBottom:10,background:"#fff",overflow:"hidden"}}>
@@ -570,13 +574,13 @@ function VPLDetail({ row, onClose }) {
           <div style={{padding:"16px 28px 32px"}}>
             <div style={{font:"400 12px/16px Roboto",color:"#64748b",marginBottom:12}}>Transaction Status of VPOC Evaluation Workflows</div>
             <div style={{overflowX:"auto"}}>
-              <table style={{borderCollapse:"collapse",width:"100%",minWidth:1900}}>
-                <thead><tr>{VPL_COLS.map(c=><th key={c.key} style={{...hd,textAlign:c.align==="center"?"center":"left"}}>{c.label}</th>)}</tr></thead>
+              <table style={{borderCollapse:"collapse",width:"100%",minWidth:1500}}>
+                <thead><tr>{VPL_COLS.filter(c=>c.key!=="elUpd"&&c.key!=="elArr").map(c=><th key={c.key} style={{...hd,textAlign:c.align==="center"?"center":"left"}}>{c.label}</th>)}</tr></thead>
                 <tbody>{stages.map((x,j)=>(
                   <tr key={x.stage} style={{background:j%2===0?"#fff":"#fafafa"}}>
                     <td style={{...td,color:blue,fontWeight:500}}>{row.ref}</td>
                     <td style={td}>{row.name}</td><td style={td}>{row.episodeId}</td><td style={td}>{row.payor}</td><td style={td}>{row.visitCode}</td><td style={td}>{row.oasisType}</td><td style={td}>{row.event}</td>
-                    <td style={td}>{x.stage}</td><td style={td}>{vplEl(x.et==="—"?x.st:x.et,dnow)}</td><td style={td}>{vplEl(row.evalInitDate+" 09:39 AM",dnow)}</td><td style={td}>{x.st}</td><td style={td}>{x.et==="—"?dash:x.et}</td>
+                    <td style={td}>{x.stage}</td><td style={td}>{x.st}</td><td style={td}>{x.et==="—"?dash:x.et}</td>
                     <td style={{...td,textAlign:"center"}}><VPEATIcon kind={x.at} reason={x.reason} sub={x.sub} /></td>
                   </tr>
                 ))}</tbody>

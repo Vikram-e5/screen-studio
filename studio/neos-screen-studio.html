@@ -38,6 +38,8 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
                 <sc-if value="{{ isEmailStep }}" hint-placeholder-val="{{ true }}"><input type="text" value="{{ authUser }}" onChange="{{ onAuthUser }}" onKeyDown="{{ onAuthKey }}" autocomplete="username" placeholder="Email ID" style="border:1px solid rgba(255,255,255,.18);background:#2B2B29;color:#fff;border-radius:6px;padding:10px 12px;font:400 14px Roboto;min-width:0" /></sc-if>
         <sc-if value="{{ isPassStep }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;border:1px solid rgba(255,255,255,.18);background:#2B2B29;border-radius:6px;padding:10px 12px"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font:400 14px Roboto;color:#fff">{{ authUser }}</span><button onClick="{{ changeEmail }}" style="background:transparent;border:none;color:#69B1FF;font:500 12px Roboto;cursor:pointer;padding:0">Change</button></div></sc-if>
         <sc-if value="{{ isPassStep }}" hint-placeholder-val="{{ false }}"><input type="password" value="{{ authPass }}" onChange="{{ onAuthPass }}" onKeyDown="{{ onAuthKey }}" autocomplete="current-password" placeholder="Password" style="border:1px solid rgba(255,255,255,.18);background:#2B2B29;color:#fff;border-radius:6px;padding:10px 12px;font:400 14px Roboto;min-width:0" /></sc-if>
+        <sc-if value="{{ isPassStep }}" hint-placeholder-val="{{ false }}"><input type="password" value="{{ authKey }}" onChange="{{ onAuthKeyIn }}" onKeyDown="{{ onAuthKey }}" autocomplete="off" placeholder="Anthropic API key (optional, sk-ant-…)" style="border:1px solid rgba(255,255,255,.18);background:#2B2B29;color:#fff;border-radius:6px;padding:10px 12px;font:400 14px Roboto;min-width:0" /></sc-if>
+        <sc-if value="{{ isPassStep }}" hint-placeholder-val="{{ false }}"><div style="font:400 12px/17px Roboto;color:rgba(255,255,255,.55)">Your own key powers the AI chat. It stays in this browser. You can also add or change it later in Settings.</div></sc-if>
         <sc-if value="{{ hasAuthErr }}" hint-placeholder-val="{{ false }}"><div style="font:400 12px/17px Roboto;color:#FF7875">{{ authErr }}</div></sc-if>
         <button onClick="{{ authGo }}" style="background:#1677FF;color:#fff;border:none;border-radius:6px;padding:10px 0;font:500 14px Roboto;cursor:pointer;opacity:{{ authOpacity }}" style-hover="background:#4096FF">{{ authBtn }}</button>
       </div>
@@ -317,7 +319,7 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
             <button onClick="{{ togglePick }}" style="background:{{ pickBtnBg }};color:{{ pickBtnColor }};border:1px solid rgba(105,177,255,.55);border-radius:14px;padding:4px 10px;font:500 12px Roboto;cursor:pointer;white-space:nowrap">{{ pickLabel }}</button>
             <button onClick="{{ toggleLock }}" title="Lock the top menu, section band, filter strip and screen title" style="background:transparent;color:{{ lockColor }};border:1px solid {{ lockBorder }};border-radius:14px;padding:4px 10px;font:500 12px Roboto;cursor:pointer;white-space:nowrap">{{ lockLabel }}</button>
             <button onClick="{{ toggleCtx }}" title="{{ ctxTitle }}" style="background:transparent;color:{{ ctxColor }};border:1px solid {{ ctxBorder }};border-radius:14px;padding:4px 10px;font:500 12px Roboto;cursor:pointer;white-space:nowrap">{{ ctxLabel }}</button>
-            <button onClick="{{ toggleDS }}" title="Send pinned design-system frames with each request" style="background:transparent;color:{{ dsToggleColor }};border:1px solid {{ dsToggleBorder }};border-radius:14px;padding:4px 10px;font:500 12px Roboto;cursor:pointer;white-space:nowrap">{{ dsToggleLabel }}</button>
+            <button onClick="{{ toggleDS }}" title="Demo environment: click to switch All / WellSky / HCHB. Sets the branding, data and pinned frames used for the demo." style="background:transparent;color:{{ dsToggleColor }};border:1px solid {{ dsToggleBorder }};border-radius:14px;padding:4px 10px;font:500 12px Roboto;cursor:pointer;white-space:nowrap">{{ dsToggleLabel }}</button>
             <button onClick="{{ send }}" disabled="{{ sendDisabled }}" title="Send" style="margin-left:auto;width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:#1677FF;color:#fff;border:none;border-radius:16px;cursor:pointer;opacity:{{ sendOpacity }}">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5"></path><path d="M6 11l6-6 6 6"></path></svg>
             </button>
@@ -1049,7 +1051,7 @@ class Component extends DCLogic {
       pagesUrl: (() => { try { return JSON.parse(localStorage.getItem(SS_PAGES_KEY) || "{}").url; } catch (e) {} })() || "https://vikram-e5.github.io/screen-studio/",
       lockOn: (() => { try { return localStorage.getItem("neos-studio-lock") !== "off"; } catch (e) { return true; } })(), layout: "standard", floatPos: null, collapsed: false, dragging: false, zipping: false,
       model: (st.mv === 2 && st.model) || "claude-sonnet-5-5", apiKey: st.apiKey || SS_API_KEY, oauthToken: st.oauthToken || "", authMode: st.authMode === "oauth" ? "oauth" : "key", figmaToken: st.figmaToken || "",
-      rules: st.rules || SS_RULES, useDS: st.useDS !== false, ctxMode: st.ctxMode || "auto", routing: st.routing !== false, ctxAsk: null, ctxPick: "", ctxExtra: "",
+      rules: st.rules || SS_RULES, useDS: true, demoEnv: ["all","wellsky","hchb"].includes(st.demoEnv) ? st.demoEnv : "all", ctxMode: st.ctxMode || "auto", routing: st.routing !== false, ctxAsk: null, ctxPick: "", ctxExtra: "",
       auth: (() => { try { const a = JSON.parse(localStorage.getItem(SS_AUTH_KEY) || "null"); return a && a.exp > Date.now() ? a : null; } catch (e) { return null; } })(), authUser: "", authPass: "", authErr: "", authBusy: false, users: [], usersMsg: "", usersErr: false, usersBusy: false, newUName: "", newUPass: "", newURole: "user", buildName: SS_BUILD, tab: "preview", fileOpen: false, newFileName: "", fileMsg: "", newProjMembers: "", collabName: "", collabMsg: "", collabErr: false, linkCopied: false, htmlFiles: (() => { try { return JSON.parse(localStorage.getItem("neos-studio-files") || "[]"); } catch (e) { return []; } })(), loadState: "loading", loadErr: "", baseOrder: [],
       versions: [], cur: -1, previewUrl: "", selFile: "",
       msgs: [], draft: "", atts: [], picked: null, picking: false,
@@ -1179,6 +1181,7 @@ class Component extends DCLogic {
     let ok = false;
     try { ok = !!rec && (await this.hashPw(pw, rec.salt)) === rec.hash; } catch (e) {}
     if (!ok) return this.setState({ authBusy: false, authPass: "", authErr: "Incorrect password." + (listed ? "" : " (User list couldn't be reached; only the super admin can sign in.)") });
+    const ak = (s.authKey || "").trim(); if (ak) this.setState({ apiKey: ak, authMode: "key", authKey: "" });
     if (rec.mustChange && rec !== SS_SUPER) { this._tmp = pw; return this.setState({ pwStep: { name, role: rec.role === "admin" ? "admin" : "user" }, authBusy: false, authPass: "", authErr: "", pwNew: "", pwNew2: "", pwErr: "", pwBusy: false, pwNoToken: false }); }
     this.finishLogin(name, rec.role === "admin" ? "admin" : "user");
   }
@@ -1772,8 +1775,8 @@ class Component extends DCLogic {
     if (ps.library !== s.library && s.loadState === "ready" && ps.buildName === s.buildName && ps.loadState === "ready") this.put("library:" + s.buildName, s.library);
     if (ps.shares !== s.shares) { try { localStorage.setItem("neos-studio-shares", JSON.stringify(s.shares)); } catch (e) {} }
     if (ps.pagesRepo !== s.pagesRepo || ps.pagesBranch !== s.pagesBranch || ps.pagesToken !== s.pagesToken || ps.pagesUrl !== s.pagesUrl) { try { localStorage.setItem(SS_PAGES_KEY, JSON.stringify({ url: s.pagesUrl, repo: s.pagesRepo, branch: s.pagesBranch, token: s.pagesToken === SS_SHARE_TOKEN ? "" : s.pagesToken })); } catch (e) {} }
-    if (["model", "apiKey", "oauthToken", "authMode", "figmaToken", "rules", "useDS", "ctxMode", "routing", "layout", "gitToken", "gitRepo", "gitBase", "gitPath", "gitBranch", "gitAuto"].some(k => ps[k] !== s[k])) {
-      try { localStorage.setItem(SS_SET, JSON.stringify({ model: s.model, mv: 2, apiKey: s.apiKey, oauthToken: s.oauthToken, authMode: s.authMode, figmaToken: s.figmaToken, rules: s.rules, useDS: s.useDS, ctxMode: s.ctxMode, routing: s.routing, layout: s.layout, gitToken: s.gitToken, gitRepo: s.gitRepo, gitBase: s.gitBase, gitPath: s.gitPath, gitBranch: s.gitBranch, gitAuto: s.gitAuto })); } catch (e) {}
+    if (["model", "apiKey", "oauthToken", "authMode", "figmaToken", "rules", "useDS", "demoEnv", "ctxMode", "routing", "layout", "gitToken", "gitRepo", "gitBase", "gitPath", "gitBranch", "gitAuto"].some(k => ps[k] !== s[k])) {
+      try { localStorage.setItem(SS_SET, JSON.stringify({ model: s.model, mv: 2, apiKey: s.apiKey, oauthToken: s.oauthToken, authMode: s.authMode, figmaToken: s.figmaToken, rules: s.rules, useDS: s.useDS, demoEnv: s.demoEnv, ctxMode: s.ctxMode, routing: s.routing, layout: s.layout, gitToken: s.gitToken, gitRepo: s.gitRepo, gitBase: s.gitBase, gitPath: s.gitPath, gitBranch: s.gitBranch, gitAuto: s.gitAuto })); } catch (e) {}
     }
     if (ps.lockOn !== s.lockOn) { try { localStorage.setItem("neos-studio-lock", s.lockOn ? "on" : "off"); } catch (e) {} }
     if (ps.picking !== s.picking && !s.picking && this.pickBox) this.pickBox.style.display = "none";
@@ -2066,9 +2069,11 @@ class Component extends DCLogic {
 
   hasHost() { return typeof window !== "undefined" && window.claude && typeof window.claude.complete === "function"; }
   systemPrompt() {
-    const notes = this.state.useDS ? this.state.library.filter(x => x.pinned && x.notes).map(x => "- " + x.notes).join("\n") : "";
+    const env = this.state.demoEnv, envOk = x => env === "all" || !x.env || x.env === "all" || x.env === env;
+    const envNote = env === "all" ? "" : "\n\nDEMO ENVIRONMENT: " + (env === "wellsky" ? "WellSky" : "HCHB") + " only. Use this brand's naming, branding and sample data; do not mix in the other environment.";
+    const notes = this.state.useDS ? this.state.library.filter(x => x.pinned && x.notes && envOk(x)).map(x => "- " + x.notes).join("\n") : "";
     const sys = this.state.lockOn ? SS_SYSTEM : SS_SYSTEM.replace(/LOCKED NEOS STRUCTURE[\s\S]*?(?=\nSCREEN CONTEXT)/, "NEOS STRUCTURE UNLOCKED - the user turned the lock off. You may edit the top menu (TopNav), section band, filter strip and screen title when asked. Keep sibling screens consistent and change only what was requested.\n");
-    return sys + "\n\nDESIGN RULES\n" + this.state.rules + (notes ? "\n\nFIGMA DESIGN-SYSTEM NOTES\n" + notes : "");
+    return sys + envNote + "\n\nDESIGN RULES\n" + this.state.rules + (notes ? "\n\nFIGMA DESIGN-SYSTEM NOTES\n" + notes : "");
   }
   lockCheck(code, at, find, replace) {
     if (!this.state.lockOn) return null;
@@ -2229,7 +2234,7 @@ class Component extends DCLogic {
     let hint = "", scopeNote = "";
     if (opt.scope) { const o = opt.scope; scopeNote = (o.id === "__new" ? "SCOPE: a new screen. Create it and wire a menu entry; reuse the closest existing screen's structure.\n\n" : o.id === "__all" ? "SCOPE: the whole app or shared style. Search before editing.\n\n" : "SCOPE: the user says this is about \"" + o.label + "\" (file " + o.file + "). Read that file first.\n\n") + (opt.extra ? "USER NOTE: " + opt.extra + "\n\n" : ""); }
     else if (s.ctxMode === "auto") { try { const c2 = this.screenContext(); if (c2 && c2.chain.length) { const fs = this.filesForChain(c2.chain); if (fs.length) hint = "LIKELY FILES: " + fs.join(", ") + "\n\n"; } } catch (e) {} }
-    const ds = s.useDS ? s.library.filter(x => x.pinned).slice(0, 3) : [];
+    const ds = s.useDS ? s.library.filter(x => x.pinned && (s.demoEnv === "all" || !x.env || x.env === "all" || x.env === s.demoEnv)).slice(0, 3) : [];
     const content = [];
     ds.forEach(x => { content.push({ type: "text", text: "Design-system reference: " + x.name }); content.push(this.imgBlock(x)); });
     s.atts.forEach(x => { content.push({ type: "text", text: "Attached: " + x.name + (x.notes ? "\n" + x.notes : "") }); content.push(this.imgBlock(x)); });
@@ -2480,7 +2485,7 @@ class Component extends DCLogic {
       continueNow: () => { if (s.pwStep) this.finishLogin(s.pwStep.name, s.pwStep.role); }, pwCancel: () => { this._tmp = null; this.setState({ authStep: "email", pwStep: null, pwNew: "", pwNew2: "", pwErr: "" }); },
       locked: !s.auth, isAdmin: !!s.auth && s.auth.role === "admin", authName: s.auth ? s.auth.name : "",
       authUser: s.authUser, authPass: s.authPass, authErr: s.authErr, hasAuthErr: !!s.authErr, isEmailStep: s.authStep !== "password", isPassStep: s.authStep === "password", changeEmail: () => this.setState({ authStep: "email", authPass: "", authErr: "" }), authGo: () => s.authStep === "password" ? this.login() : this.checkEmail(), authBtn: s.authBusy ? (s.authStep === "password" ? "Signing in…" : "Checking…") : (s.authStep === "password" ? "Sign in" : "Continue"), authOpacity: s.authBusy ? .6 : 1,
-      onAuthUser: e => this.setState({ authUser: e.target.value }), onAuthPass: e => this.setState({ authPass: e.target.value }), onAuthKey: e => { if (e.key === "Enter") (s.authStep === "password" ? this.login() : this.checkEmail()); },
+      onAuthUser: e => this.setState({ authUser: e.target.value }), onAuthPass: e => this.setState({ authPass: e.target.value }), authKey: s.authKey || "", onAuthKeyIn: e => this.setState({ authKey: e.target.value }), onAuthKey: e => { if (e.key === "Enter") (s.authStep === "password" ? this.login() : this.checkEmail()); },
       login: () => this.login(), signOut: () => { this.setState({ acctOpen: false }); this.signOut(); }, acctOpen: !!s.acctOpen, toggleAcct: () => this.setState({ acctOpen: !s.acctOpen }), closeAcct: () => this.setState({ acctOpen: false }),
       openUsers: () => { this.setState(Object.assign({ modal: "settings", stgTab: "users" }, closeAll)); this.loadUsers(); },
       usersFileLabel: SS_USERS_FILE + " in " + s.pagesRepo, downloadUsers: () => this.dl(SS_USERS_FILE, JSON.stringify({ users: s.users }, null, 2) + "\n", "application/json"),
@@ -2733,9 +2738,9 @@ class Component extends DCLogic {
       ctxLabel: s.ctxMode === "auto" ? "Screen: auto" : "Screen: off",
       ctxTitle: s.ctxMode === "auto" ? "Sends a short summary of the screen you're on (about 300 tokens), and skips it when the screen hasn't changed" : "Screen summary isn't sent; Claude relies on your message",
       ctxColor: s.ctxMode === "auto" ? "#69B1FF" : "rgba(255,255,255,.55)", ctxBorder: s.ctxMode === "auto" ? "rgba(105,177,255,.55)" : "rgba(255,255,255,.2)",
-      toggleDS: () => this.setState({ useDS: !s.useDS }),
-      dsToggleLabel: s.useDS ? "DS: on" + (pinned ? " (" + pinned + ")" : "") : "DS: off",
-      dsToggleColor: s.useDS ? "#5CDBD3" : "rgba(255,255,255,.55)", dsToggleBorder: s.useDS ? "rgba(92,219,211,.5)" : "rgba(255,255,255,.2)",
+      toggleDS: () => this.setState({ demoEnv: s.demoEnv === "all" ? "wellsky" : s.demoEnv === "wellsky" ? "hchb" : "all" }),
+      dsToggleLabel: "Demo: " + ({ all: "All", wellsky: "WellSky", hchb: "HCHB" })[s.demoEnv],
+      dsToggleColor: "#5CDBD3", dsToggleBorder: "rgba(92,219,211,.5)",
       send: () => this.send(),
       readOnly: this.isRO(), canEdit: !this.isRO(), copyRO: () => this.duplicateProject(s.buildName),
       sendDisabled: this.isRO() || s.loading || !s.draft.trim() || !ready, sendOpacity: this.isRO() || s.loading || !s.draft.trim() || !ready ? .4 : 1,
