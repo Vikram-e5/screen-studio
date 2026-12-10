@@ -950,6 +950,12 @@
       "role": "admin",
       "salt": "d37663bc9e6a505a667e4db92d661098",
       "hash": "c5876bf264d508cd6e1748ce25f1b8c73fbb9271fc129d2a40bdfe323dc95875"
+    },
+    {
+      "name": "bhavani@e5.ai",
+      "role": "user",
+      "salt": "4ee0cc2f9d0c5d4bcce8633b41b4eeee",
+      "hash": "ffeeae72f96e747db4da80e46e9171245c900876ea42336bbc962395b651077a"
     }
   ]
 }
