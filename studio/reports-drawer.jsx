@@ -11,6 +11,9 @@ const RPT_SERVICES = [
                   ["Payer Matched","Zipcode Matched","Referral Source Matched"],
                   ["Rules Engine Response","Referral Hub Response","Referral Hub Response Reason","Referral Response in Portal","Referral Response Reason"],
                   ["Portal Synced"]) },
+  { key:"preverif", label:"Eligibility Pre-Verification", sections:["intake"], noHelp:true,
+    filters:["date","branch","pvCov"],
+    cols: rptCols(["Patient Name","Patient DOB","Patient Gender","Branch","Member ID","Zipcode","Gateway","Coverage Status","Exception Reason","AT Status","AT Reason"]) },
   { key:"intake", label:"Patient Intake", sections:["intake"],
     filters:["date","branch","chartStatus"],
     cols: rptCols(["Patient Name","MRN","Episode ID","Patient ID","Branch","Intake Init. Date","EHR Sync","AT Status","AT Reason","Chart Status","Transaction Start Time","Transaction End Time"]) },
@@ -46,7 +49,9 @@ const RPT_SERVICES = [
   { key:"docext", label:"Doc Extraction", sections:["docext"], filters:["date","branch","eventType"],
     cols: rptCols(["Patient Name","Patient MRN","Agency Name","Branch Code","Episode ID","Event Type","Referral Attachment","Visit Notes","Download Status","AT Status"]) },
   { key:"f2f", label:"F2F Audit", sections:["audit_f2f"], filters:["date","branch","auditor"],
-    cols: rptCols(["Name","MRN","Branch","Referral Source","SOC","Audit Trigger","Audit Date","F2F Encounter Date","F2F Encounter Due Date","Days Remaining","EHR Sync","AT Status","Auditor","F2F Requirements Met?"]) },
+    cols: rptCols(["Patient Name","MRN","Branch","SOC","Audit Date","F2F Encounter Date","F2F Encounter Due Date","Days Remaining","F2F Status","Rerun Status","Rerun Performed By","Rerun Time","F2F Status After Rerun","Rerun Attempt","Review Status","Reviewed By","Reviewed Status","AT Status","Reason"]) },
+  { key:"vpoc", label:"Verbal POC Audit", sections:["audit_vpoc"], filters:["date","branch","oasisType","vpocStatus"],
+    cols: rptCols(["Patient Name","MRN","Branch","Episode ID","HCHB Stage Name","Visit Code","OASIS Type","OASIS Date","Approval Date","Evaluation Init Date","Resp. Aging","VPOC Status","EHR Sync","AT Status"]) },
   { key:"prebill", label:"Pre-Bill Audit", sections:["audit_prebill"], filters:["date","branch","auditResult"],
     cols: rptCols(["Name","MRN","Branch","SOC","Audit Trigger","Audit Date","Pre-Bill Audit Results","AT Status"],
                   ["Audit Type","Reason","Execution halted at","Action required"]) },
@@ -72,6 +77,8 @@ const RPT_FILTERS = {
   serviceLine:     { label:"Service Line", options:["All","Home Health","Hospice","Personal Care"] },
   eventType:       { label:"Event Type", options:["All","SOC","ROC","Recert","Discharge"] },
   auditor:         { label:"Auditor", options:["All","Fiona Gallagher","Bob Smith","Ethan Hunt","Diana Ross"] },
+  oasisType:       { label:"OASIS Type", options:["All","SOC","Recertification","ROC"] },
+  vpocStatus:      { label:"VPOC Status", options:["All","Approved","Pending","Exception"] },
   auditResult:     { label:"Audit Result", options:["All","Met","Unmet","Resolved"] },
   payorType:       { label:"Payor Type", options:["All","Medicare","Medicaid","Commercial","Managed Care"] },
   wfVerified:      { label:"Workflow Verified", options:["All","Yes","No"] },
@@ -79,6 +86,10 @@ const RPT_FILTERS = {
   eobType:         { label:"EOB Type", options:["All","Standard","Hospice Election","Revocation"] },
   f2fReq:          { label:"F2F Required", options:["All","Yes","No"] },
   chartStatus:     { label:"Chart Status", options:["All","With Chart Status","No Chart Status"] },
+  pvCov:           { label:"Coverage Status", options:["All","Active","Inactive","Mixed","Exceptions"] },
+  pvReason:        { label:"Exception Reason", wide:true, options:["All","Patient Birth Date Does Not Match That for the Patient on the Database","Invalid/Missing Subscriber/Insured ID"] },
+  pvRef:           { label:"Referral Status", options:["All","Accept or Decline","Auto Accept","Auto Decline","Not specified"] },
+  pvEmail:         { label:"Email Sent", options:["All","Yes","No"] },
   preValidation:   { label:"Pre-Validation", options:["All","Yes","No"] },
 };
 
@@ -239,7 +250,7 @@ function ReportsDrawer({ section }) {
     <React.Fragment>
       <style>{`@keyframes rptSlide { from { transform: translateX(100%); } to { transform: translateX(0); } } @keyframes rptFade { from { opacity:0 } to { opacity:1 } }`}</style>
       <div onClick={()=>setOpen(false)} style={{position:"fixed",inset:0,zIndex:900,background:"rgba(0,0,0,0.18)",animation:"rptFade .15s ease-out"}}></div>
-      <div role="dialog" aria-label="Reports" style={{position:"fixed",top:0,right:0,bottom:0,width:"min(610px, 100vw)",background:"#fff",zIndex:901,display:"flex",flexDirection:"column",boxShadow:"-4px 0 24px rgba(0,0,0,0.13)",borderRadius:"7px 0 0 7px",animation:"rptSlide .22s ease-out",fontFamily:RptFont}}>
+      <div role="dialog" aria-label="Reports" style={{position:"fixed",top:0,right:0,bottom:0,width:"min(780px, 100vw)",background:"#fff",zIndex:901,display:"flex",flexDirection:"column",boxShadow:"-4px 0 24px rgba(0,0,0,0.13)",borderRadius:"7px 0 0 7px",animation:"rptSlide .22s ease-out",fontFamily:RptFont}}>
         <div style={{flex:"none",margin:"13px 25px 0 26px",height:54,display:"flex",alignItems:"center",borderBottom:"1px solid rgb(203,203,203)"}}>
           <svg width="23" height="23" viewBox="0 0 24 24" fill="none" style={{flex:"none"}}><path d="M14 2.5H6.5a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V8L14 2.5Z" stroke="rgb(30,92,130)" strokeWidth="1.8" strokeLinejoin="round"/><path d="M14 2.5V8h5.5M8.5 12.5h7M8.5 16h7M8.5 9h2.5" stroke="rgb(30,92,130)" strokeWidth="1.8" strokeLinecap="round"/></svg>
           <span style={{marginLeft:12,font:`500 18px/24px ${RptFont}`,color:"rgba(0,0,0,0.75)"}}>Reports</span>
@@ -264,8 +275,8 @@ function ReportsDrawer({ section }) {
             <div className="ws-scrollbody" style={{flex:1,overflowY:"auto",padding:"35px 26px 24px"}}>
               <div style={{display:"flex",flexDirection:"column",gap:16,paddingBottom:24,borderBottom:`1px solid ${RPT_LINE}`}}>
                 <RptStep n={1} text="Select Service for the Report" />
-                <div style={{display:"grid",gridTemplateColumns:"repeat(5, max-content)",justifyContent:"space-between",gap:"12px 18px"}}>
-                  {RPT_SERVICES.map(s => <RptRadio key={s.key} on={svc===s.key} label={s.label} onClick={()=>setSvc(s.key)} />)}
+                <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill, minmax(210px, 1fr))",gap:"12px 18px"}}>
+                  {RPT_SERVICES.filter(s => (s.key!=="preverif" && s.key!=="vpoc") || window.__demoVersion==="hchb").map(s => <RptRadio key={s.key} on={svc===s.key} label={s.label} onClick={()=>setSvc(s.key)} />)}
                 </div>
               </div>
 

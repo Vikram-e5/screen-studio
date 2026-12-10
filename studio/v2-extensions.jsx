@@ -4,6 +4,8 @@
 // DashboardView without touching the v1 sources.
 (function(){
 const R = React, useS = R.useState, useE = R.useEffect;
+window.__v2TakeReview = () => !!window.__v2PendingReview;
+window.v2IdsChips = (f, set, n, review) => [...(f.atLabel ? [{ id:"ids-at", label:"AT Status: " + f.atLabel, onRemove:() => set(null) }] : []), { id:"ids", label: f.label + " (" + String(n).padStart(2,"0") + ")", onRemove:() => set(null) }, ...(review ? [{ id:"ids-rv", label:"Reviewed : Not Reviewed", onRemove:() => set(null) }] : [])];
 const G = (n) => { try { return new Function("return typeof "+n+"!=='undefined'?"+n+":undefined")(); } catch(e){ return undefined; } };
 const p2 = (x) => String(Math.round(x||0)).padStart(2,"0");
 const hsh = (s) => { let h = 7; for (const c of String(s)) h = (h*31 + c.charCodeAt(0)) | 0; return Math.abs(h); };
@@ -30,6 +32,7 @@ const SRC = {
   cash:    () => G("CP_ROWS") || [],
   f2f:     () => G("f2fRows") || [],
   prebill: () => G("pbRows") || [],
+  vpoc:    () => window.VPOC_EVAL_ROWS || [],
   ipt:     () => window.IPT_ROWS || [],
   ipe:     () => window.IPE_ROWS || [],
 };
@@ -42,6 +45,7 @@ const SECTION = {
   cash:    ["remits", 1, "Remits Center", "Cash Posting"],
   f2f:     ["audit_f2f", 0, "Face-To Face Encounter Audit Center", "F2F Audit View"],
   prebill: ["audit_prebill", 0, "Pre-Bill Audit Center", "Pre-Bill Audit View"],
+  vpoc:    ["audit_vpoc", 0, "Verbal POC Audit Center", "Verbal POC Audit View"],
   ipt:     ["intake", 1, "Intake Center", "Patient intake"],
   ipe:     ["intake", 1, "Intake Center", "Pre-Eligibility"],
 };
@@ -577,6 +581,7 @@ const QCOLS = {
   cash:    [["paymentId","Payment ID"],["payer","Payer"],["payDate","Payment Date"],["amt","Amount","right"],["vari","Variance","right"],["status","Status"]],
   f2f:     [["name","Patient"],["mrn","MRN"],["trigger","Audit Trigger"],["auditDate","Audit Date"],["due","F2F Due"],["remain","Days Remaining"],["req","Requirements"]],
   prebill: [["name","Patient"],["mrn","MRN"],["trigger","Audit Trigger"],["auditDate","Audit Date"],["pctS","Compliance","right"],["metS","Requirements"]],
+  vpoc:    [["name","Patient"],["mrn","MRN"],["episodeId","Episode ID"],["oasisType","OASIS Type"],["evalInitDate","Eval Init Date"],["vpocS","VPOC Status"]],
   ipt:     [["name","Patient"],["mrn","MRN"],["refHub","Referral Hub"],["plan","Plan"],["chartStage","Chart Stage"],["alerts","Alerts","right"]],
   ipe:     [["name","Patient"],["plan","Plan"],["gw","Gateway"],["covS","Coverage"],["atReason","Reason"]],
 };
@@ -585,8 +590,9 @@ const qRow = (kind, r) => {
   if (kind==="denial") x.codes = (r.denialCodes||[]).join(", ");
   if (kind==="cash") { x.amt = usd(r.amount); x.vari = usd(r.variance); }
   if (kind==="prebill") { x.pctS = r.pct + "%"; x.metS = r.met ? "Met" : "Not Met"; }
+  if (kind==="vpoc") x.vpocS = ({approved:"Approved",pending:"Pending",exception:"Exception"})[r.vpoc] || r.vpoc;
   if (kind==="ipe") x.covS = { accepted:"Active", declined:"Inactive", ineligible:"Exception" }[r.cov] || r.cov;
-  ["status","currentStatus","remitStatus","req","metS","covS","download","chartStage"].forEach(k => { if (typeof x[k] === "string" && x[k]) x[k] = <Pill tone={toneOf(x[k])}>{x[k]}</Pill>; });
+  ["status","currentStatus","remitStatus","req","metS","covS","download","chartStage","vpocS"].forEach(k => { if (typeof x[k] === "string" && x[k]) x[k] = <Pill tone={toneOf(x[k])}>{x[k]}</Pill>; });
   return x;
 };
 function Queue({ kind, label, rows, dash, onBack, onOpen }) {
@@ -792,6 +798,39 @@ const by = (rows, f) => { const m = {}; rows.forEach(r => { const k = f(r); if (
 const pctOf = (a, b) => b ? Math.round(a / b * 100) : 0;
 const avgDays = (rows, a, b) => { const ds = rows.map(r => { const x = pd(a(r)), y = pd(b(r)); return x && y ? (y - x) / 864e5 : null; }).filter(v => v != null && v >= 0); return ds.length ? (ds.reduce((s,v)=>s+v,0) / ds.length).toFixed(1) + " Days" : "—"; };
 
+
+const F2F_MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const F2F_CATS = [["timely","Timing","#3B4F85"],["eligible","Practitioner","#4F6AB5"],["primary","Primary Reason","#6B8DE3"],["homebound","HomeBound","#9DB4F0"],["skilled","SkilledNeed","#BCCBF5"],["docs","Documentation","#DDE3F2"]];
+const F2F_SUBS = { timely:["F2F visit date not found","F2F visit date outside of 90/30 window"], eligible:["Invalid Provider Type","F2F provider not found"], primary:["Primary focus of care mismatch between F2F & 485","Home Health Reason not aligned"], homebound:["Homebound status not supported"], skilled:["Skilled need not documented"], docs:["Certification Date Check","Physician Signature not identified","Attestation statement check","Surgical Note exceptions"] };
+const f2fMonth = (d) => { const m = /^(\d\d)\/\d\d\/(\d\d)$/.exec(d || ""); return m ? { k: "20" + m[2] + m[1], label: F2F_MON[+m[1] - 1] + " 20" + m[2] } : { k:"0", label:"—" }; };
+function F2F_CHARTS(rows, { navIds }) {
+  const fk = G("f2fFailKeys") || (() => []);
+  const months = {}; rows.forEach(r => { const m = f2fMonth(r.auditDate || r.soc); (months[m.k] = months[m.k] || { label:m.label, rows:[] }).rows.push(r); });
+  const ms = Object.keys(months).sort().map(k => months[k]);
+  const outcome = ms.map(m => { const met = m.rows.filter(r=>r.req==="Met"), notmet = m.rows.filter(r=>r.req==="Not Met"); return { label:m.label, values:{ met:met.length, notmet:notmet.length }, rs:{ met, notmet } }; });
+  const oSeries = [{ key:"met", name:"Met", color:"#61AA6B" }, { key:"notmet", name:"Not Met", color:"#F87D7C" }];
+  const oMax = Math.max(4, Math.ceil(Math.max(1, ...outcome.map(d => d.values.met + d.values.notmet)) / 4) * 4);
+  const crit = ms.map(m => { const u = m.rows.filter(r=>r.req==="Not Met"); const v = {}; F2F_CATS.forEach(([k]) => { v[k] = u.length ? Math.round(u.filter(r=>fk(r).includes(k)).length / u.length * 1000) / 10 : 0; }); const rs = {}; F2F_CATS.forEach(([k]) => { rs[k] = u.filter(r=>fk(r).includes(k)); }); return { label:m.label, values:v, rs }; });
+  const cSeries = F2F_CATS.map(([id, label, color]) => ({ id, label, color }));
+  const cMax = Math.max(20, Math.ceil(Math.max(1, ...crit.map(d => Math.max(...Object.values(d.values)))) / 20) * 20);
+  const reasons = {}; rows.filter(r=>r.req==="Not Met").forEach(r => fk(r).forEach(k => { const subs = F2F_SUBS[k]; const lbl = subs[hsh(r.name + k) % subs.length]; const cat = F2F_CATS.find(c => c[0] === k); (reasons[lbl] = reasons[lbl] || { label:lbl, color:cat[2], cat:cat[1], rs:[] }).rs.push(r); }));
+  const top = Object.values(reasons).sort((a, b) => b.rs.length - a.rs.length).slice(0, 10).map(x => ({ label:x.label + " - " + x.rs.length, value:x.rs.length, color:x.color, rs:x.rs }));
+  const used = F2F_CATS.filter(c => Object.values(reasons).some(x => x.cat === c[1]));
+  const bodyP = { paddingTop:10 };
+  return (
+    <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:18 }}>
+      <DashCard title="F2F Encounters Audit Outcome" legend={<ChartLegend series={oSeries} />} style={{ height:340 }} bodyStyle={bodyP}>
+        <StackedBarChart data={outcome.length ? outcome : [{ label:"—", values:{} }]} series={oSeries} max={oMax} step={oMax / 4} yLabel="Encounters" onBar={(d, k) => navIds(d.label + " · F2F Requirement: " + (k === "met" ? "Met" : "Not Met"), d.rs[k])} barW={Math.max(16, Math.min(120, Math.floor(400 / Math.max(1, outcome.length))))} />
+      </DashCard>
+      <DashCard title="F2F Audit Failures By Criteria" style={{ height:340 }} bodyStyle={bodyP}>
+        <GroupedBarChart data={crit.length ? crit : [{ label:"—", values:{} }]} series={cSeries} max={cMax} step={cMax / 4} yLabel="Percentage" onBar={(d, k) => navIds(d.label + " · Failed Criteria: " + F2F_CATS.find(c => c[0] === k)[1], d.rs[k])} barW={Math.max(6, Math.min(56, Math.floor(66 / Math.max(1, crit.length))))} />
+      </DashCard>
+      <DashCard title="Top F2F Audit Failure Reason" legend={<ChartLegend series={used.map(c => ({ name:c[1], color:c[2] }))} />} style={{ height: Math.max(300, 150 + top.length * 36), gridColumn:"1 / -1" }} bodyStyle={bodyP}>
+        {top.length ? <HBarChart data={top} xLabel="No. Of Records" labelW={300} onBar={d => navIds("Failure Reason: " + d.label, d.rs)} /> : <div style={{ padding:24, font:`400 14px/20px ${F}`, color:"#8A94A6" }}>No failed audits in this period</div>}
+      </DashCard>
+    </div>
+  );
+}
 const DASH = {
   claim: () => {
     const cb = SRC.batch();
@@ -869,27 +908,31 @@ const DASH = {
       intervention: () => [],
     };
   },
-  audit: (mode) => mode === "f2f" ? ({
-    title:"Audit Summary", kind:"f2f", rows:SRC.f2f(), date:r => r.auditDate || r.soc, dateLabel:"Audit Date", minsPer:22,
+  audit: () => ({
+    title:"F2F Audit Summary", kind:"f2f", analyticsTitle:"F2F Encounter Performance Summary", customCharts:F2F_CHARTS, rows:SRC.f2f(), date:r => r.auditDate || r.soc, dateLabel:"Audit Date", minsPer:22,
     filters:[{key:"branch",label:"Branch"},{key:"refSrc",label:"Referral Source"},{key:"trigger",label:"Audit Trigger"},{key:"auditor",label:"Auditor"}],
-    kpis:[["All Audits",null],["Met",r=>r.req==="Met"],["Not Met",r=>r.req==="Not Met"],["Exception",r=>r.req==="Exception"],["485 Delayed",r=>r.req==="485 Delayed"],["Due ≤ 1 Day / Past Due",r=>r.remainKind==="danger"]],
+    kpis:[["Total F2F Encounter Audits",null],["F2F Requirements Met",r=>r.req==="Met"],["F2F Requirements UnMet",r=>r.req==="Not Met"],["F2F Exceptions",r=>r.req==="Exception"],["F2F 485 Delayed",r=>r.req==="485 Delayed"]],
     avg: () => "6.5 Min",
     metric5: rows => ["Requirements Met", pctOf(rows.filter(r=>r.req==="Met").length, rows.length) + "%"],
     donut: { title:"F2F Requirement Distribution", f:r => r.req },
     breakdown: { title:"Audits By Trigger", f:r => r.trigger },
-    business: { title:"Encounter Deadlines", items: rows => [{ label:"F2F Encounter Past Due", kind:"f2f", rows:rows.filter(r=>r.remain==="Past Due") }, { label:"Due Within 1 Day", kind:"f2f", rows:rows.filter(r=>r.remainKind==="danger" && r.remain!=="Past Due") }, { label:"Due Within 15 Days", kind:"f2f", rows:rows.filter(r=>r.remainKind==="warn") }, { label:"Requirements Not Met", kind:"f2f", rows:rows.filter(r=>r.req==="Not Met") }] },
+    business: { title:"F2F Requirement Unmet", items: rows => { const u = rows.filter(r=>r.req==="Not Met"), dn = r => { const m=/(\d+)\s*day/i.exec(r.remain||""); return m ? +m[1] : null; }; return [{ label:"F2F Requirements unmet - Due in < 15 days", kind:"f2f", rows:u.filter(r=>dn(r)!=null && dn(r)<15) }, { label:"F2F Requirements unmet - Due in > 15 days", kind:"f2f", rows:u.filter(r=>dn(r)!=null && dn(r)>=15) }, { label:"F2F Req Unmet - Past Due", kind:"f2f", rows:u.filter(r=>/past/i.test(r.remain||"")) }]; } },
     attention: rows => [{ g:"terminated", title:"Incomplete", sub:"Business Exception", items: by(rows.filter(r=>r.at==="incomplete"), r => r.ehr===false ? "EHR sync pending for audit" : r.req==="485 Delayed" ? "Signed 485 not received" : "F2F encounter note not found").map(x=>({...x,kind:"f2f"})) }],
     intervention: () => [],
-  }) : ({
-    title:"Audit Summary", kind:"prebill", rows:SRC.prebill(), date:r => r.auditDate, dateLabel:"Audit Date", minsPer:25,
-    filters:[{key:"branch",label:"Branch"},{key:"trigger",label:"Audit Trigger"},{key:"agent",label:"Auditor"}],
-    kpis:[["All Audits",null],["Requirements Met",r=>r.met],["Not Met",r=>!r.met],["AI Processed",r=>r.source==="ai"],["Manually Overridden",r=>r.source==="override"],["EHR Sync Pending",r=>!r.ehr]],
-    avg: () => "7.2 Min",
-    metric5: rows => ["Avg Compliance", (rows.length ? Math.round(rows.reduce((s,r)=>s+(r.pct||0),0)/rows.length) : 0) + "%"],
-    donut: { title:"Requirement Distribution", f:r => r.met ? "Met" : "Not Met" },
-    breakdown: { title:"Audits By Trigger", f:r => r.trigger },
-    business: { title:"Requirements Not Met", items: rows => by(rows.filter(r=>!r.met), r => ({1:"Collect missing F2F encounter note",2:"Obtain homebound justification",3:"Physician signature required"})[r.next] || "Review audit findings").map(x => ({ label:x.reason, kind:"prebill", rows:x.rows })) },
-    attention: rows => [{ g:"terminated", title:"Incomplete", sub:"Business Exception", items: by(rows.filter(r=>r.at==="incomplete"), r => r.ehr ? "Document classification incomplete" : "EHR sync pending for audit").map(x=>({...x,kind:"prebill"})) }],
+  }),
+  vpoc: () => ({
+    title:"VPOC Audit Summary", kind:"vpoc", rows:SRC.vpoc(), date:r => { const m=/^(\d\d)\/(\d\d)\/(\d\d)$/.exec(r.evalInitDate||""); return m ? m[1]+"/"+m[2]+"/20"+m[3] : r.evalInitDate; }, dateLabel:"Evaluation Init Date", minsPer:18,
+    filters:[{key:"branchId",label:"Branch"},{key:"stageName",label:"HCHB Stage Name"},{key:"oasisType",label:"OASIS Type"},{key:"oasisDate",label:"OASIS Date"},{key:"visitCode",label:"Visit Code"}],
+    kpis:[["All Evaluations",null],["Approved",r=>r.vpoc==="approved"],["Pending",r=>r.vpoc==="pending"],["Exception",r=>r.vpoc==="exception"]],
+    avg: rows => { const a = rows.filter(r => (r.vpoc==="approved"||r.vpoc==="exception") && r.respAging != null).map(r => r.respAging); return a.length ? (a.reduce((x,y)=>x+y,0)/a.length).toFixed(1) + " Days" : "—"; },
+    metric5: rows => ["Approval Rate", pctOf(rows.filter(r=>r.vpoc==="approved").length, rows.length) + "%"],
+    extra: { title:"VPOC By Visit Code", f:r=>r.visitCode },
+    hideDonut:true, donut: { title:"VPOC Status Distribution", cats:["Approved","Pending","Exception"], f:r => ({ approved:"Approved", pending:"Pending", exception:"Exception" })[r.vpoc] },
+    breakdown: { title:"Evaluations By OASIS Type", f:r => r.oasisType },
+    business: { title:"VPOC Exceptions", items: rows => [{ label:"Exception", kind:"vpoc", rows:rows.filter(r=>r.vpoc==="exception"), opts:{ label:"VPOC Status: Exception", review:true } }] },
+    attention: rows => [
+      { g:"failed", title:"Failed", sub:"Technical Exception", items: by(rows.filter(r=>r.at==="warning"), r => r.naReason || r.atReason || "Reason not recorded").map(x=>({...x,kind:"vpoc"})) },
+    ],
     intervention: () => [],
   }),
   intakePt: (mode) => mode === "ipe" ? ({
@@ -922,9 +965,9 @@ const DASH = {
     intervention: () => [],
   }),
 };
-const MODES = { remits:[["denial","Denial Management"],["cash","Cash Posting"]], audit:[["prebill","Pre-Bill Audit"],["f2f","F2F Encounter Audit"]] };
+const MODES = { remits:[["denial","Denial Management"],["cash","Cash Posting"]], };
 DASH.preElig = () => ({ ...DASH.intakePt("ipe"), title:"Pre-Eligibility Summary" });
-const DASH_TITLE = { claim:"Claim", cdm:"Scheduling", remits:"Remits", docext:"Doc Extraction", audit:"Audit", intakePt:"Patient Intake", preElig:"Pre-Eligibility" };
+const DASH_TITLE = { vpoc:"VPOC", claim:"Claim", cdm:"Scheduling", remits:"Remits", docext:"Doc Extraction", audit:"F2F Audit", intakePt:"Patient Intake", preElig:"Pre-Eligibility" };
 function ageDays(s, all) { const ref = Math.max(...all.map(x => (pd(x)||0) - 0)); const d = pd(s); return d ? Math.round((ref - d) / 864e5) : 0; }
 
 function ErrReasonTable({ data, onRow }) {
@@ -971,7 +1014,7 @@ function V2DashShell({ kind }) {
 function V2Dash({ kind, cfg, mode, modes, onMode }) {
   const all = cfg.rows;
   const dates = uniq(all.map(cfg.date).filter(Boolean).map(dOnly).filter(Boolean)).sort((a,b) => pd(a) - pd(b));
-  const [range, setRange] = useS(() => dates.length ? { start:dates[0], end:dates[dates.length-1] } : null);
+  const [range, setRange] = useS(() => dates.length ? (cfg.kind === "vpoc" && window.defaultDateRange ? window.defaultDateRange(dates, 30) : { start:dates[0], end:dates[dates.length-1] }) : null);
   const [ff, setFF] = useS([]);
   const [grain, setGrain] = useS("day");
   const [aiTab, setAiTab] = useS("attention");
@@ -981,7 +1024,8 @@ function V2Dash({ kind, cfg, mode, modes, onMode }) {
     const s = pd(range.start), e = pd(range.end); return (!s || d >= s) && (!e || d <= e);
   }), [all, ff, range]);
   const n = rows.length;
-  const openQ = (label, k, rs) => window.__v2OpenQueue && window.__v2OpenQueue({ kind:k, label, rows:rs, dash: DASH_TITLE[kind] + " Dashboard" });
+  const IDS_KINDS = { vpoc:1, f2f:1, prebill:1, claim:1, batch:1, cdm:1, docext:1, denial:1, cash:1 };
+  const openQ = (label, k, rs, opts) => IDS_KINDS[k] ? (window.__v2PendingIds = { kind:k, label:(opts && opts.label) || label, ids: rs.map(keyOf), atLabel: opts && opts.at }, window.__v2PendingReview = !!(opts && opts.review), setTimeout(() => { window.__v2PendingReview = false; }, 2500), goCenter(k)) : window.__v2OpenQueue && window.__v2OpenQueue({ kind:k, label, rows:rs, dash: DASH_TITLE[kind] + " Dashboard" });
 
   const at = { done:0, progress:0, attention:0, intervention:0 };
   rows.forEach(r => { at[atN(r.at)] += 1; });
@@ -1005,17 +1049,25 @@ function V2Dash({ kind, cfg, mode, modes, onMode }) {
   const donut = cfg.donut.cats ? cfg.donut.cats.map((c, i) => { const rs = rows.filter(r => cfg.donut.f(r) === c); return [c, rs.length, PAL[i % PAL.length], rs]; }) : by(rows, cfg.donut.f).map((x, i) => [x.reason, x.rows.length, PAL[i % PAL.length], x.rows]);
   const navIds = (label, rs) => { if (cfg.kind === "ipt") { window.__iptPendingIds = { label, ids: rs.map(r => r.id) }; goCenter("ipt"); } else openQ(label, cfg.kind, rs); };
   // automation donut
-  const autoSeg = [["Completed", at.done, "#61AA6B", "done"], ["In Progress", at.progress, "#4C9FD1", "progress"], ["Needs Attention", at.attention, "#F8C87C", "attention"], ["Needs Intervention", at.intervention, "#F87D7C", "intervention"]];
+  const autoSeg = [["Completed", at.done, "#61AA6B", "done"], ["In Progress", at.progress, "#4C9FD1", "progress"], ["Needs Attention", at.attention, "#F8C87C", "attention"], ["Needs Intervention", at.intervention, "#F87D7C", "intervention"]].filter(x => !(cfg.kind === "vpoc" && x[3] === "intervention"));
+  const isV = cfg.kind === "vpoc", vo = o => isV ? { order:o } : {};
+  const ipSubs = isV ? [["In Progress", rows.filter(r => r.at === "hourglass" && r.atSub !== "Wait")], ["Wait", rows.filter(r => r.atSub === "Wait")]] : [];
   // aging — open (not completed) records by age vs the latest date in range
   const ref = ds.length ? Math.max(...ds) : 0;
-  const AG = [["0 - 07 days",0,7],["08 - 14 days",8,14],["15 - 30 days",15,30],["30+ days",31,1e9]];
+  const AG = [["0-3 days",0,3],["3-7 days",3,7],["7+ days",7,1e9]];
+  const bucket = (rs, f) => AG.map(([label, lo, hi]) => { const x = rs.filter(r => { const a = f(r); return a != null && a >= lo && a < hi; }); return { label, value: x.length, rs: x }; });
   const openRows = rows.filter(r => atN(r.at) !== "done");
-  const aging = AG.map(([label, lo, hi]) => ({ label, value: openRows.filter(r => { const d = pd(cfg.date(r)); if (!d) return false; const a = Math.round((ref - d) / 864e5); return a >= lo && a <= hi; }).length }));
+  const aging = bucket(openRows, r => { const d = pd(cfg.date(r)); return d ? (ref - d) / 864e5 : null; });
+  const tatRows = cfg.kind === "vpoc" ? rows.filter(r => r.vpoc === "approved" || r.vpoc === "exception") : [];
+  const tat = bucket(tatRows, r => r.respAging);
+  const tatMax = Math.max(4, Math.ceil(Math.max(1, ...tat.map(x => x.value)) / 4) * 4);
   const agMax = Math.max(4, Math.ceil(Math.max(1, ...aging.map(x => x.value)) / 4) * 4);
   // breakdown
   const bdRaw = cfg.breakdown.multi ? (() => { const m = {}; rows.forEach(r => cfg.breakdown.multi(r).forEach(c => { m[c] = (m[c]||0) + 1; })); return Object.keys(m).map(k => ({ reason:k, rows:{ length:m[k] } })).sort((a,b)=>b.rows.length-a.rows.length); })() : by(rows, cfg.breakdown.f);
-  const bd = bdRaw.slice(0, 6).map(x => ({ label: x.reason.length > 14 ? x.reason.slice(0, 13) + "…" : x.reason, value: x.rows.length }));
+  const bd = bdRaw.slice(0, 6).map(x => ({ label: x.reason.length > 14 ? x.reason.slice(0, 13) + "…" : x.reason, value: x.rows.length, rs: x.rows, full: x.reason }));
   const bdMax = Math.max(4, Math.ceil(Math.max(1, ...bd.map(x => x.value)) / 4) * 4);
+  const xd = cfg.extra ? by(rows.filter(cfg.extra.filter || (() => true)), cfg.extra.f).slice(0, 6).map(x => ({ label: x.reason.length > 14 ? x.reason.slice(0, 13) + "…" : x.reason, value: x.rows.length, rs: x.rows, full: x.reason })) : [];
+  const xdMax = Math.max(4, Math.ceil(Math.max(1, ...xd.map(x => x.value)) / 4) * 4);
 
   // action rail
   const errBar = cfg.errorBar ? (() => { const er = rows.filter(r => cfg.errorBar.match(r) && (r.errorReasons||[]).length); const m = new Map(); er.forEach(r => new Set(r.errorReasons.map(e => e.desc)).forEach(dsc => { if (!m.has(dsc)) m.set(dsc, []); m.get(dsc).push(r); })); return [...m.entries()].map(([label, rs]) => ({ label, value: rs.length, pct: er.length ? Math.round(rs.length / er.length * 10000) / 100 : 0, rows: rs })); })() : null;
@@ -1025,7 +1077,9 @@ function V2Dash({ kind, cfg, mode, modes, onMode }) {
   const intv = cfg.intervention(rows).filter(g => g.items.length);
   const cnt = (gs) => gs.reduce((s, g) => s + g.items.reduce((t, x) => t + x.rows.length, 0), 0);
   const attnN = cnt(attn), intvN = cnt(intv);
-  const bizN = biz.reduce((s, x) => s + x.rows.length, 0);
+  let bizN = biz.reduce((s, x) => s + x.rows.length, 0);
+  const itemsN = attnN + intvN;
+  const uniqN = cfg.kind === "vpoc" ? new Set([...biz.flatMap(x => x.rows), ...[...attn, ...intv].flatMap(g => g.items.flatMap(i => i.rows))]).size : null;
 
   const Bar = window.ARVFilterBarChips;
   const chartBody = { paddingTop: 10 };
@@ -1042,37 +1096,44 @@ function V2Dash({ kind, cfg, mode, modes, onMode }) {
             {kpis.map(s => <div key={s.label} style={{ display:"flex", minWidth:0, gridColumn:"span " + kSpan }}><PCRStatCard {...s} fill /></div>)}
           </div>
           <div className="ws-scrollbody" style={{ display:"flex", flexDirection:"column", gap:18, marginTop:24, overflowY:"auto", maxHeight:"calc(100vh - 500px)", minHeight:320, paddingRight:4 }}>
-            <div style={{ font:`500 16px/20px ${F}`, color:"#3A424A" }}>{DASH_TITLE[kind]} Transaction Analytics</div>
-            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gridAutoRows:"294px", gap:18 }}>
-              <DashCard title="Transaction Trend" info right={<PickerBtn options={[["day","By Day"],["week","By Week"]]} value={grain} onChange={setGrain} />} style={{ height:294, gridColumn:"1 / -1" }} bodyStyle={chartBody}>
+            <div style={{ font:`500 16px/20px ${F}`, color:"#3A424A" }}>{cfg.analyticsTitle || (DASH_TITLE[kind] + " Transaction Analytics")}</div>
+            {cfg.customCharts && cfg.customCharts(rows, { navIds })}
+            {!cfg.customCharts && <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gridAutoRows:"294px", gap:18 }}>
+              <DashCard title="Transaction Trend" info right={<PickerBtn options={[["day","By Day"],["week","By Week"]]} value={grain} onChange={setGrain} />} style={{ height:294, gridColumn:"1 / -1", ...vo(0) }} bodyStyle={chartBody}>
                 <SimpleLineChart data={trend.data} max={trend.max} step={trend.max / 4} yLabel="No. Of Transactions" color="#7C6BD6" onPoint={p => p.rows && navIds("Transaction Trend: " + (grain === "week" ? "Week of " : "") + p.label, p.rows)} />
               </DashCard>
               {errBar && <DashCard title={cfg.errorBar.title} info={cfg.errorBar.tip} style={{ height:294, gridColumn:"1 / -1" }} bodyStyle={{ padding:0 }}>
                 <ErrReasonTable data={errBar} onRow={x => navIds(x.label, x.rows)} />
               </DashCard>}
-              <DashCard title={cfg.donut.title} info={!cfg.noChartInfo} style={{ height:294 }}>
+              {!cfg.hideDonut && <DashCard title={cfg.donut.title} info={!cfg.noChartInfo} style={{ height:294 }}>
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:36 }}>
                   <Donut size={180} thickness={30} segments={donut.map(x => ({ value: x[1] || 0.001, color: x[2] }))} centerTop={n} centerBottom="RECORDS" centerTopSize={18} centerTopWeight={600} centerTopY="47%" centerBottomSize={10} centerBottomWeight={500} centerBottomY="61%" />
                   <div style={{ flex:"0 1 240px", minWidth:0 }}>
                     {donut.slice(0, 5).map((x, i) => <div key={x[0]} onClick={() => navIds(cfg.donut.title + ": " + x[0], x[3])} style={{ cursor:"pointer" }}><LegendRow color={x[2]} label={x[0]} value={cfg.donut.pct ? pctOf(x[1], n) + "%" : p2(x[1])} divider={i < Math.min(donut.length, 5) - 1} /></div>)}
                   </div>
                 </div>
-              </DashCard>
-              <DashCard title="Automation Success Rate" info={!cfg.noChartInfo} style={{ height:294 }}>
+              </DashCard>}
+              <DashCard title="Automation Success Rate" info={!cfg.noChartInfo} style={{ height:294, ...vo(5) }}>
                 <div style={{ display:"flex", alignItems:"center", justifyContent:"center", gap:36 }}>
                   <Donut size={180} thickness={30} segments={autoSeg.map(x => ({ value: x[1] || 0.001, color: x[2] }))} centerTop={success + "%"} centerBottom="SUCCESS" centerTopSize={18} centerTopWeight={600} centerTopY="47%" centerBottomSize={10} centerBottomWeight={500} centerBottomY="61%" />
                   <div style={{ flex:"0 1 240px", minWidth:0 }}>
-                    {autoSeg.map((x, i) => <div key={x[0]} onClick={() => { const rs = rows.filter(r => atN(r.at) === x[3]); const ipAt = { done:"thumb", progress:"hourglass", attention:"warning" }[x[3]]; if (cfg.kind === "ipt" && ipAt) { window.__iptPendingFilter = "at:" + ipAt; if (rs.length !== all.filter(r => atN(r.at) === x[3]).length) window.__iptPendingIds = { label: "Automation Status: " + x[0], ids: rs.map(r => r.id) }; goCenter("ipt"); } else navIds("Automation Status: " + x[0], rs); }} style={{ cursor:"pointer" }}><LegendRow color={x[2]} label={x[0]} value={p2(x[1])} divider={i < 3} /></div>)}
+                    {autoSeg.map((x, i) => <React.Fragment key={x[0]}><div key={x[0]} onClick={() => { const rs = rows.filter(r => atN(r.at) === x[3]); const ipAt = { done:"thumb", progress:"hourglass", attention:"warning" }[x[3]]; if (cfg.kind === "ipt" && ipAt) { window.__iptPendingFilter = "at:" + ipAt; if (rs.length !== all.filter(r => atN(r.at) === x[3]).length) window.__iptPendingIds = { label: "Automation Status: " + x[0], ids: rs.map(r => r.id) }; goCenter("ipt"); } else navIds("Automation Status: " + x[0], rs); }} style={{ cursor:"pointer" }}><LegendRow color={x[2]} label={x[0]} value={p2(x[1])} divider={i < autoSeg.length - 1} /></div></React.Fragment>)}
                   </div>
                 </div>
               </DashCard>
-              {!cfg.noBottomCharts && <DashCard title="Open Item Aging" info style={{ height:294 }} bodyStyle={chartBody}>
-                <SimpleBarChart data={aging} max={agMax} step={agMax / 4} yLabel="Open Records" color="#F87D7C" barW={46} />
+              {!cfg.noBottomCharts && <DashCard title="Open Item Aging" info style={{ height:294, ...vo(2) }} bodyStyle={chartBody}>
+                <SimpleBarChart data={aging} max={agMax} step={agMax / 4} yLabel="Open Records" color="#F87D7C" barW={46} xLabel="Days" onBar={d => navIds("Open Item Aging: " + d.label, d.rs)} />
               </DashCard>}
-              {!cfg.noBottomCharts && <DashCard title={cfg.breakdown.title} info style={{ height:294 }} bodyStyle={chartBody}>
-                <SimpleBarChart data={bd.length ? bd : [{ label:"—", value:0 }]} max={bdMax} step={bdMax / 4} yLabel="No. Of Records" color="#4C9FD1" barW={36} />
+              {!cfg.noBottomCharts && cfg.kind === "vpoc" && <DashCard title="VPOC Turn Around Time" info style={{ height:294, ...vo(1) }} bodyStyle={chartBody}>
+                <SimpleBarChart data={tat} max={tatMax} step={tatMax / 4} yLabel="No. Of Records" xLabel="Days" color="#4C9FD1" barW={46} onBar={d => navIds("VPOC Turn Around Time: " + d.label, d.rs)} />
               </DashCard>}
-            </div>
+              {!cfg.noBottomCharts && <DashCard title={cfg.breakdown.title} info style={{ height:294, ...vo(4) }} bodyStyle={chartBody}>
+                <SimpleBarChart data={bd.length ? bd : [{ label:"—", value:0 }]} max={bdMax} step={bdMax / 4} yLabel="No. Of Records" color="#4C9FD1" barW={36} onBar={d => d.rs && navIds(cfg.breakdown.title + ": " + d.full, d.rs)} />
+              </DashCard>}
+              {cfg.extra && <DashCard title={cfg.extra.title} info style={{ height:294, ...vo(3) }} bodyStyle={chartBody}>
+                <SimpleBarChart data={xd.length ? xd : [{ label:"—", value:0 }]} max={xdMax} step={xdMax / 4} yLabel="No. Of Records" color="#F87D7C" barW={36} onBar={d => d.rs && navIds(cfg.extra.title + ": " + d.full, d.rs)} />
+              </DashCard>}
+            </div>}
           </div>
         </div>
       </div>
@@ -1081,8 +1142,8 @@ function V2Dash({ kind, cfg, mode, modes, onMode }) {
         <div style={{ position:"absolute", top:0, left:0, right:0, height:51, background:"#FFF1F1" }} />
         <div style={{ position:"relative", padding:"16px 20px 28px 32px", display:"flex", flexDirection:"column", minHeight:"calc(100vh - 190px)" }}>
           <div style={{ background:"#fff", border:"1px solid #F3E0E0", borderRadius:9, boxShadow:"0 1px 3px rgba(86,86,86,.06)", display:"flex", alignItems:"center", padding:"16px 18px", marginBottom:16 }}>
-            <div style={{ display:"flex", alignItems:"center", gap:8 }}><WarnGlyph /><span style={{ font:`500 19px/23px ${F}`, color:"#3A424A" }}>{DASH_TITLE[kind]} Action Items</span></div>
-            <span style={{ marginLeft:"auto", font:`400 15px/20px ${F}`, color:"#6A717D" }}><span style={{ color:"#CF1322" }}>{bizN + attnN + intvN} Items</span> Needs Review</span>
+            <div style={{ display:"flex", alignItems:"center", gap:8 }}><WarnGlyph /><span style={{ font:`500 19px/23px ${F}`, color:"#3A424A" }}>{cfg.kind === "vpoc" ? "" : DASH_TITLE[kind] + " "}Action Items</span></div>
+            <span style={{ marginLeft:"auto", font:`400 15px/20px ${F}`, color:"#6A717D" }}><span style={{ color:"#CF1322" }}>{uniqN != null ? uniqN : bizN + attnN + intvN} Items</span> Needs Review</span>
           </div>
 
           {cfg.business && <>
@@ -1090,7 +1151,7 @@ function V2Dash({ kind, cfg, mode, modes, onMode }) {
             <span style={{ font:`500 18px/22px ${F}`, color:"#3A424A" }}>{cfg.business.title}</span>
             <span style={{ marginLeft:10, background:"#FFE7E6", color:"#CF1322", borderRadius:999, padding:"1px 9px", font:`500 13px ${F}` }}>{p2(bizN)}</span>
           </div>
-          {biz.length ? biz.map(x => <BigActionRow key={x.label} noIcon label={x.label} count={p2(x.rows.length)} onClick={() => openQ(x.label, x.kind, x.rows)} />)
+          {biz.length ? biz.map(x => <BigActionRow key={x.label} noIcon label={x.label} count={p2(x.rows.length)} onClick={() => openQ(x.label, x.kind, x.rows, x.opts)} />)
             : <div style={{ padding:"14px 16px", border:"1px solid #F1E4E4", borderRadius:9, font:`400 14px/20px ${F}`, color:"#8A94A6", marginBottom:12 }}>Nothing to work in this period</div>}
           </>}
 
@@ -1114,9 +1175,9 @@ function V2Dash({ kind, cfg, mode, modes, onMode }) {
                   const gRows = [].concat(...g.items.map(x => x.rows));
                   const gKind = g.items.length ? g.items[0].kind : cfg.kind;
                   return (
-                    <AutomationGroup key={g.g} title={g.title} sub={g.sub} count={p2(gRows.length)} defaultOpen={gi === 0} onNav={() => { if (gKind === "ipt") { window.__iptPendingFilter = "at:warning"; const rs = g.items.map(x => x.reason); window.__iptPendingReasons = rs.length ? rs : null; goCenter("ipt"); } else openQ(g.title + " — " + g.sub, gKind, gRows); }}>
+                    <AutomationGroup key={g.g} title={g.title} sub={g.sub} count={p2(gRows.length)} defaultOpen={gi === 0} onNav={() => { if (gKind === "ipt") { window.__iptPendingFilter = "at:warning"; const rs = g.items.map(x => x.reason); window.__iptPendingReasons = rs.length ? rs : null; goCenter("ipt"); } else openQ(g.title + " — " + g.sub, gKind, gRows, { at: aiTab === "attention" ? "Needs Attention" : "Needs Intervention", review:true }); }}>
                       {!g.items.length && <div style={{ padding:"10px 18px", font:`400 13px/18px ${F}`, color:"#8A94A6" }}>—</div>}
-                      {g.items.map(x => <AutomationItem key={x.kind + x.reason} label={x.reason} count={p2(x.rows.length)} onClick={() => { if (x.kind === "ipt") { window.__iptPendingFilter = "at:warning"; window.__iptPendingReasons = [x.reason]; goCenter("ipt"); } else openQ(x.reason, x.kind, x.rows); }} />)}
+                      {g.items.map(x => <AutomationItem key={x.kind + x.reason} label={x.reason} count={p2(x.rows.length)} onClick={() => { if (x.kind === "ipt") { window.__iptPendingFilter = "at:warning"; window.__iptPendingReasons = [x.reason]; goCenter("ipt"); } else openQ(x.reason, x.kind, x.rows, { at: aiTab === "attention" ? "Needs Attention" : "Needs Intervention", review:true }); }} />)}
                     </AutomationGroup>
                   );
                 })
@@ -1129,8 +1190,8 @@ function V2Dash({ kind, cfg, mode, modes, onMode }) {
 }
 
 // ── wrappers around the v1 shell ────────────────────────────────────
-const V2_TABS = new Set(["preElig","intakePt","docext","audit","cdm","claim","remits"]);
-const V2_SUB = { preElig:"Summary of Pre-Eligibility Requests", claim:"Summary of Claim Status", cdm:"Summary of Scheduling Request Status", remits:"Denial Management and Cash Posting Summary", docext:"Summary of Document Extraction Status", audit:"Pre-Bill and Face-to-Face Audit Summary", intakePt:"Patient Intake Summary" };
+const V2_TABS = new Set(["preElig","intakePt","docext","audit","vpoc","cdm","claim","remits"]);
+const V2_SUB = { vpoc:"Verbal POC Audit Summary", preElig:"Summary of Pre-Eligibility Requests", claim:"Summary of Claim Status", cdm:"Summary of Scheduling Request Status", remits:"Denial Management and Cash Posting Summary", docext:"Summary of Document Extraction Status", audit:"F2F Encounters Audit Summary and Trends", intakePt:"Patient Intake Summary" };
 
 const _TopNav = window.TopNav;
 window.TopNav = function TopNavV2(p) {
@@ -1146,29 +1207,31 @@ window.SectionBand = function SectionBandV2(p) {
 };
 
 window.DashboardBand = function DashboardBandV2({ active, onTab, subtitle }) {
-  const [eligOpen, setEligOpen] = useS(false);
-  const eligRef = R.useRef(null);
-  useE(() => { if (!eligOpen) return; const h = (e) => { if (eligRef.current && !eligRef.current.contains(e.target)) setEligOpen(false); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, [eligOpen]);
-  const SUBV = (typeof ELIG_SUBVIEWS !== "undefined" && ELIG_SUBVIEWS) || [["elig","Commercial Eligibility"],["eligAlert","Medicare Alerts"],["eligHO","HO Intake"]];
-  const eligSub = SUBV.find(x => x[0] === active);
+  const [openMenu, setOpenMenu] = useS(null);
+  const [, setVerTick] = useS(0);
+  R.useEffect(() => { const h = () => setVerTick(x => x + 1); document.addEventListener("demoVersionChange", h); return () => document.removeEventListener("demoVersionChange", h); }, []);
+  useE(() => { if (!openMenu) return; const h = (e) => { if (!(e.target.closest && e.target.closest("[data-dmenu]"))) setOpenMenu(null); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, [openMenu]);
+  const SUBV = (typeof ELIG_SUBVIEWS !== "undefined" && ELIG_SUBVIEWS) || [["elig","Non Traditional Medicare"],["eligAlert","Medicare Alerts"],["eligHO","HO Intake"]];
+  const INTAKEV = [["referral","E-referral"], ...(window.__demoVersion === "hchb" ? [["preverif","Eligibility Pre-Verification"]] : []), ["intakePt","Patient Intake"]];
+  const MENUS = { elig:{ label:"Eligibility", items:SUBV, base:"elig" }, intake:{ label:"Intake", items:INTAKEV, base:null } };
   const go = (k) => { if ((V2_TABS.has(k) || V2_TABS.has(active)) && window.__v2SetDashTab) window.__v2SetDashTab(k); else onTab(k); };
   const tabs = [
-    { key:"elig", label:"Eligibility", menu:true }, { key:"auth", label:"Authorization" }, { key:"referral", label:"E-referral" },
-    { key:"intakePt", label:"Patient Intake" }, { key:"docext", label:"Doc Extraction" }, { key:"pcr", label:"PCR" }, { key:"audit", label:"Audit" },
+    { key:"elig", menu:true }, { key:"auth", label:"Authorization" }, { key:"intake", menu:true },
+    { key:"docext", label:"Doc Extraction" }, { key:"pcr", label:"PCR" }, { key:"audit", label:"F2F Audit" }, { key:"vpoc", label:"VPOC" },
     { key:"cdm", label:"Scheduling" }, { key:"claim", label:"Claims" }, { key:"remits", label:"Remits" }, { key:"assess", label:"Assessment" }, { key:"notif", label:"Notifications" },
   ];
   const tabBtn = (act) => ({ background:"transparent", border:"none", cursor:"pointer", color: act ? "#fff" : "rgba(255,255,255,.55)", padding:"8px 2px 12px", display:"inline-flex", alignItems:"center", gap:6, font:`${act?500:400} 16px/20px ${F}`, borderBottom:`2px solid ${act ? "#fff" : "transparent"}`, whiteSpace:"nowrap" });
   return (
     <div style={{ background:BAND, padding:"6px 32px 0", color:"#fff" }}>
       <div style={{ display:"flex", alignItems:"flex-end", flexWrap:"wrap", columnGap:26 }}>
-        {tabs.map(t => {
-          if (t.menu) { const act = !!eligSub; return (
-            <div key={t.key} ref={eligRef} style={{ position:"relative" }}>
-              <button type="button" onClick={() => setEligOpen(v => !v)} style={tabBtn(act)}>{eligSub && eligSub[0] !== "elig" ? "Eligibility · " + eligSub[1] : "Eligibility"}<span style={{ fontSize:11 }}>▾</span></button>
-              {eligOpen && (
-                <div style={{ position:"absolute", top:"100%", left:0, marginTop:2, background:"#fff", border:"1px solid #e2e8f0", borderRadius:8, boxShadow:"0 8px 24px rgba(15,23,42,.18)", padding:6, minWidth:180, zIndex:40 }}>
-                  {SUBV.map(([k, l]) => (
-                    <button key={k} type="button" onClick={() => { go(k); setEligOpen(false); }} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", width:"100%", background: k === active ? "#eff6ff" : "transparent", border:"none", borderRadius:6, padding:"8px 10px", cursor:"pointer", font:`${k === active ? 500 : 400} 13px/16px ${F}`, color: k === active ? "#1d4ed8" : "#333", textAlign:"left" }}>
+        {tabs.filter(t => t.key !== "vpoc" || window.__demoVersion === "hchb").map(t => {
+          if (t.menu) { const M = MENUS[t.key], cur = M.items.find(x => x[0] === active), act = !!cur; return (
+            <div key={t.key} data-dmenu="1" style={{ position:"relative" }}>
+              <button type="button" onClick={() => setOpenMenu(o => o === t.key ? null : t.key)} style={tabBtn(act)}>{cur && cur[0] !== M.base ? M.label + " · " + cur[1] : M.label}<span style={{ fontSize:11 }}>▾</span></button>
+              {openMenu === t.key && (
+                <div style={{ position:"absolute", top:"100%", left:0, marginTop:2, background:"#fff", border:"1px solid #e2e8f0", borderRadius:8, boxShadow:"0 8px 24px rgba(15,23,42,.18)", padding:6, minWidth:200, zIndex:40 }}>
+                  {M.items.map(([k, l]) => (
+                    <button key={k} type="button" onClick={() => { go(k); setOpenMenu(null); }} style={{ display:"flex", alignItems:"center", justifyContent:"space-between", gap:12, width:"100%", background: k === active ? "#eff6ff" : "transparent", border:"none", borderRadius:6, padding:"8px 10px", cursor:"pointer", font:`${k === active ? 500 : 400} 13px/16px ${F}`, color: k === active ? "#1d4ed8" : "#333", textAlign:"left", whiteSpace:"nowrap" }}>
                       {l}{k === active && <span style={{ fontSize:11 }}>✓</span>}
                     </button>
                   ))}

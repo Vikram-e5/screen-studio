@@ -636,6 +636,7 @@ function CSPagination({ total, page, perPage, onPage, onPerPage }) {
 // ── Claim Status View (main) ───────────────────────────────────
 function ClaimStatusView({ review, onExitReview }) {
   const [statusFilter, setStatusFilter] = useCS(null);
+  const [idsF, setIdsF] = useCS(()=>(()=>{const p=window.__v2PendingIds;if(p&&p.kind==="claim"){window.__v2PendingIds=null;return p;}return null;})());
   const [atFilter, setAtFilter]         = useCS(null);
   const [searchQ, setSearchQ]           = useCS("");
   const [sortKey, setSortKey]           = useCS(null);
@@ -668,6 +669,7 @@ function ClaimStatusView({ review, onExitReview }) {
   const scopedForAt = statusMatch ? base.filter(statusMatch) : base;
 
   let rows = base;
+  if (idsF) rows = rows.filter(r=>idsF.ids.includes((r.id||(r.mrn+"|"+r.name+"|"+(r.auditDate||r.trigger||"")))));
   if (statusMatch) rows = rows.filter(statusMatch);
   if (atFilter)    rows = rows.filter(r=>r.at===CS_AT_MAP[atFilter]);
   if (sortKey) {
@@ -683,6 +685,7 @@ function ClaimStatusView({ review, onExitReview }) {
   const pageRows = rows;
 
   const chips = [];
+  if (idsF) chips.push(...window.v2IdsChips(idsF,setIdsF,rows.length));
   if (statusFilter) { const s = CS_SUMMARY.find(x=>x.id===statusFilter); chips.push({ id:"status", label:`Claim Status: ${s?((s.group?s.group+" ":"")+s.label):statusFilter}`, onRemove:()=>setStatusFilter(null) }); }
   if (atFilter) { const a = CS_AT_ITEMS.find(x=>x.id===atFilter); chips.push({ id:"at", label:`AT Status: ${a?a.label:atFilter}`, onRemove:()=>setAtFilter(null) }); }
   if (review) {
@@ -692,7 +695,7 @@ function ClaimStatusView({ review, onExitReview }) {
       { id:"rv-nr", label:"Reviewed : Not Reviewed" },
     ].forEach(c=>chips.push({ ...c, onRemove:()=>onExitReview&&onExitReview() }));
   }
-  const clearAll = () => { setStatusFilter(null); setAtFilter(null); setFieldFilters([]); setSearchQ(""); if(review && onExitReview) onExitReview(); };
+  const clearAll = () => { setIdsF(null); setStatusFilter(null); setAtFilter(null); setFieldFilters([]); setSearchQ(""); if(review && onExitReview) onExitReview(); };
 
   return (
     <div style={{background:"#fff"}} data-screen-label="01 Claims Status View">

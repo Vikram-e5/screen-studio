@@ -479,6 +479,7 @@ function TabBar({ active, onTab, onAutoLog, notifOnly }) {
       {<Tab k="elig" label="Eligibility Info" />}
       {<Tab k="auth" label="Authorization Info" />}
       {<Tab k="pcr" label="PCR Info" />}
+      {typeof window!=="undefined" && window.__demoVersion==="hchb" && <Tab k="vpoc" label="VPOC Audit Info" />}
       {typeof window!=="undefined" && (window.V2_PATIENT_TABS||[]).map(([k,l]) => <Tab key={k} k={"v2"+k} label={l} />)}
       {<Tab k="referral" label="Ereferral Info" />}
       {<Tab k="eligAlert" label="Eligibility Alerts" />}
@@ -3045,6 +3046,8 @@ function EligibilityDetail({ data, onClose, showPayloadToggle, payloadKey, onPay
                 ? <EligSectionInfo patient={patient} section="hospice" />
                 : /^v2/.test(tab) && typeof window!=="undefined" && window.V2RecordInfo
                 ? React.createElement(window.V2RecordInfo, { patient, kind: tab.slice(2), key: tab })
+                : tab==="vpoc" && window.VPOCPatientInfo
+                ? React.createElement(window.VPOCPatientInfo, { patient, key:"vpoc" })
                 : tab==="pcr"
                 ? <PCRInfo patient={patient} />
                 : tab==="elig"

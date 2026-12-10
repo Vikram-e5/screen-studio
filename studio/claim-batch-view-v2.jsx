@@ -588,6 +588,7 @@ function CBPagination({ total, page, perPage, onPage, onPerPage }) {
 // ── Claim Batch View (main) ───────────────────────────────────
 function ClaimBatchView({ review, onExitReview }) {
   const [statusFilter, setStatusFilter] = useCB(null);
+  const [idsF, setIdsF] = useCB(()=>(()=>{const p=window.__v2PendingIds;if(p&&p.kind==="batch"){window.__v2PendingIds=null;return p;}return null;})());
   const [atFilter, setAtFilter]         = useCB(null);
   const [searchQ, setSearchQ]           = useCB("");
   const [sortKey, setSortKey]           = useCB(null);
@@ -620,6 +621,7 @@ function ClaimBatchView({ review, onExitReview }) {
   const scopedForAt = statusMatch ? base.filter(statusMatch) : base;
 
   let rows = base;
+  if (idsF) rows = rows.filter(r=>idsF.ids.includes((r.id||(r.mrn+"|"+r.name+"|"+(r.auditDate||r.trigger||"")))));
   if (statusMatch) rows = rows.filter(statusMatch);
   if (atFilter)    rows = rows.filter(r=>r.at===CB_AT_MAP[atFilter]);
   if (sortKey) {
@@ -635,6 +637,7 @@ function ClaimBatchView({ review, onExitReview }) {
   const pageRows = rows;
 
   const chips = [];
+  if (idsF) chips.push(...window.v2IdsChips(idsF,setIdsF,rows.length));
   if (statusFilter) { const s = CB_STATUS.find(x=>x.id===statusFilter); chips.push({ id:"status", label:`Batch Status: ${s?s.label:statusFilter}`, onRemove:()=>setStatusFilter(null) }); }
   if (atFilter) { const a = CB_AT_ITEMS.find(x=>x.id===atFilter); chips.push({ id:"at", label:`AT Status: ${a?a.label:atFilter}`, onRemove:()=>setAtFilter(null) }); }
   if (review) {
@@ -644,7 +647,7 @@ function ClaimBatchView({ review, onExitReview }) {
       { id:"rv-nr", label:"Reviewed : Not Reviewed" },
     ].forEach(c=>chips.push({ ...c, onRemove:()=>onExitReview&&onExitReview() }));
   }
-  const clearAll = () => { setStatusFilter(null); setAtFilter(null); setFieldFilters([]); setSearchQ(""); if(review && onExitReview) onExitReview(); };
+  const clearAll = () => { setIdsF(null); setStatusFilter(null); setAtFilter(null); setFieldFilters([]); setSearchQ(""); if(review && onExitReview) onExitReview(); };
 
   return (
     <div style={{background:"#fff"}} data-screen-label="01 Claims Batch View">

@@ -1,3 +1,4 @@
+window.ervDashRows = function(){ var h = window.__demoVersion === 'hchb' && window.HCHB && window.HCHB.ERV_ROWS; return h || window.__WS_ERV_ROWS || window.ERV_ROWS_BASE || (window.ERV_ROWS); };
 // Dashboard — Eligibility overview (rebuilt from the attached Figma frame).
 // Reuses the app chrome + blue filter strap (ARVFilterBarChips) from the
 // other pages; content, colors and copy are taken verbatim from the frame.
@@ -381,16 +382,19 @@ const CLAIMS_TABS = [
   { key: "pcr",   label: "PCR" },
   { key: "claim", label: "Claim" },
 ];
-const ELIG_SUBVIEWS = [["elig", "Commercial Eligibility"], ["eligAlert", "Medicare Alerts"], ["eligHO", "HO Intake"]];
+const ELIG_SUBVIEWS = [["elig", "Non Traditional Medicare"], ["eligAlert", "Medicare Alerts"], ["eligHO", "HO Intake"]];
 function DashboardBand({ active, onTab, subtitle }) {
   const [eligOpen, setEligOpen] = useDash(false);
   const eligRef = React.useRef(null);
+  const [, setVerTick] = useDash(0);
+  React.useEffect(() => { const h = () => setVerTick(x => x + 1); document.addEventListener("demoVersionChange", h); return () => document.removeEventListener("demoVersionChange", h); }, []);
   React.useEffect(() => { if (!eligOpen) return; const h = (e) => { if (eligRef.current && !eligRef.current.contains(e.target)) setEligOpen(false); }; document.addEventListener("mousedown", h); return () => document.removeEventListener("mousedown", h); }, [eligOpen]);
   const eligSub = ELIG_SUBVIEWS.find(x => x[0] === active);
   const tabs = [
     { key: "elig", label: "Eligibility", menu: true },
     { key: "auth", label: "Authorization" },
     { key: "referral", label: "E-referral" },
+    ...(window.__demoVersion === "hchb" ? [{ key: "preverif", label: "Eligibility Pre-Verification" }] : []),
     { key: "pcr",  label: "PCR" },
     { key: "claim", label: "Claims" },
     { key: "assess", label: "Assessment" },
@@ -447,7 +451,7 @@ const AUTH_DASH_FILTER_FIELDS = [
 ];
 const DASH_FILTER_FIELDS = ELIG_DASH_FILTER_FIELDS;
 
-// Dashboard reflects the REAL Eligibility Request View data (window.ERV_ROWS),
+// Dashboard reflects the REAL Eligibility Request View data (window.ervDashRows()),
 // filtered by the selected Elig-Init date range.
 const DASH_PTYPE = ["Medicare", "Medicare Adv", "Medicaid", "Commercial"];
 const DASH_PAYOR = ["UHC", "Aetna", "Others", "Anthem"];
@@ -471,11 +475,11 @@ function dashPayorGroup(payor) {
   return "Others";
 }
 function dashRecords(rows) {
-  return (rows || window.ERV_ROWS || []).map(r => ({
+  return (rows || window.ervDashRows() || []).map(r => ({
     date: r.eligInit, cov: r.cov, id: r.id,
     payor: dashPayorGroup(r.payor), ptype: dashPtype(r.payor, r.payorSrc),
     alertList: r.alertList || [], atGroup: r.atGroup || "", atReason: r.atReason || "",
-    alert: (r.alertList || []).length > 0,
+    alert: (r.alertList || []).length > 0 || r.alerts > 0,
     agency: r.agency, branch: r.branch, payorSrc: r.payorSrc, gw: r.gw, at: r.at, atKey: r.at,
     followUp: r.followUp || "",
   }));
@@ -485,10 +489,12 @@ function computeDashMetrics(f, N) {
   const n = f.length, sc = N ? n / N : 0;
   const cnt = (k) => f.filter(r => r.cov === k).length;
   const pctOf = (key, v) => n ? Math.round(f.filter(r => r[key] === v).length / n * 100) : 0;
-  const cov = { active: cnt("active"), inactive: cnt("inactive"), mixed: cnt("mixed") };
-  cov.total = cov.active + cov.inactive + cov.mixed;
+  const cov = { active: cnt("active"), inactive: cnt("inactive"), mixed: cnt("mixed"), exception: cnt("exception") };
+  cov.total = cov.active + cov.inactive + cov.mixed + cov.exception;
   const alertRows = DASH_ALERTS.map(a => [a, f.filter(r => (r.alertList || []).includes(a)).length]);
-  const alertTotal = alertRows.reduce((s, x) => s + x[1], 0);
+  const _rv = (id) => !!(window.__eligAlertReviewedRows && window.__eligAlertReviewedRows.has(id));
+  const alertsOpen = DASH_ALERTS.map(a => [a, f.filter(r => (r.alertList || []).includes(a) && !_rv(r.id)).length]).filter(x => x[1] > 0);
+  const alertTotal = alertsOpen.reduce((s, x) => s + x[1], 0);
   const term = f.filter(r => r.atGroup === "terminated").length;
   const failed = f.filter(r => r.atGroup === "failed").length;
   const reasonCounts = (grp) => {
@@ -510,6 +516,7 @@ function computeDashMetrics(f, N) {
     needsReview: alertTotal + term + failed,
     aiPending: cnt("pending"), aiFollow: f.filter(r=>{ const extra=(window.__eligFollowUp||{})[r.id]; return (extra&&extra!=="-"&&extra!=="")||(r.followUp&&r.followUp!=="-"&&r.followUp!==""); }).length, alertTotal,
     alerts: alertRows.slice().sort((a, b) => b[1] - a[1]),
+    alertsOpen: alertsOpen.slice().sort((a, b) => b[1] - a[1]),
     autoTotal: term + failed, autoTerminated: term, autoTermItem: Math.min(term, 1), autoFailed: failed,
     termReasons: reasonCounts("terminated"), failedReasons: reasonCounts("failed"),
     sc,
@@ -564,22 +571,22 @@ function DistStrip({ title, items, n }) {
 }
 
 // ── main dashboard ───────────────────────────────────────────
-function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralNav, onNotifNav, onEligSectionNav, eligFilters, authFilters, defaultTab }) {
+function DashboardView({ onPreVerifNav, onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralNav, onNotifNav, onEligSectionNav, eligFilters, authFilters, defaultTab }) {
   const [review, setReview] = useDash(false);
   const [activeTab, setActiveTab] = useDash(defaultTab || "elig");
-  const [_eligInitDate, _setEligInitDate] = useDash(() => window.defaultDateRange([...new Set((window.ERV_ROWS||[]).map(r => r.eligInit))], 30));
+  const [_eligInitDate, _setEligInitDate] = useDash(() => window.defaultDateRange([...new Set((window.ervDashRows()||[]).map(r => r.eligInit))], 30));
   const initDate = (eligFilters && eligFilters.initDate !== undefined) ? eligFilters.initDate : _eligInitDate;
   const setInitDate = (eligFilters && eligFilters.setInitDate) || _setEligInitDate;
   const [_eligFF, _setEligFF] = useDash([]);
   const fieldFilters = (eligFilters && eligFilters.fieldFilters !== undefined) ? eligFilters.fieldFilters : _eligFF;
   const setFieldFilters = (eligFilters && eligFilters.setFieldFilters) || _setEligFF;
   const filteredRecords = React.useMemo(() => {
-    let rows = window.ERV_ROWS || [];
+    let rows = window.ervDashRows() || [];
     if (fieldFilters.length) rows = rows.filter(r => fieldFilters.every(f => f.values.includes(r[f.field])));
     rows = rows.filter(r => window.dateInRange(r.eligInit, initDate));
     return dashRecords(rows);
   }, [fieldFilters, initDate]);
-  const m = computeDashMetrics(filteredRecords, (window.ERV_ROWS||[]).length);
+  const m = computeDashMetrics(filteredRecords, (window.ervDashRows()||[]).length);
   const stats = [
     ["All Patients", p2(m.kpi.all)], ["Active", p2(m.kpi.active)],
     ["Inactive", p2(m.kpi.inactive)], ["Mixed", p2(m.kpi.mixed)], ["Exceptions", p2(m.kpi.exceptions)], ["Eligibility Alerts", p2(m.kpi.alerts)],
@@ -594,6 +601,7 @@ function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralN
         activeTab === "auth" ? "Authorization Status Summary and Trends" :
         activeTab === "pcr"  ? "Summary of PCR Status" :
         activeTab === "referral" ? "Summary of E-referral Status" :
+        activeTab === "preverif" ? "Summary of Eligibility Pre-Verification Status" :
         activeTab === "assess" ? "OASIS / HOPE Submission Performance" :
         activeTab === "notif" ? "Summary of Notification Status" : "Claim Status Summary"} />
 
@@ -603,6 +611,7 @@ function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralN
        activeTab === "notif" ? <NotificationsDashboard onNav={onNotifNav} /> :
        activeTab === "pcr" ? <PCRDashboard onNav={onPcrNav} /> :
        activeTab === "referral" ? <ReferralDashboard onNav={onReferralNav} /> :
+       activeTab === "preverif" ? <PreVerifDashboard onNav={onPreVerifNav} /> :
        activeTab === "claim" ? (
         <div style={{ padding: "80px 32px", textAlign: "center", font: "400 15px/22px Roboto", color: "#8A94A6" }}>
           Claim dashboard is not built yet — PCR is the live service line.
@@ -614,9 +623,9 @@ function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralN
         <div style={{ flex: "1 1 0", minWidth: 0 }}>
           <ARVFilterBarChips
             hideSearch={true}
-            datePicker={{label:"Elig Initiated Date", value:initDate, available:[...new Set((window.ERV_ROWS||[]).map(r=>r.eligInit))], onChange:setInitDate}}
+            datePicker={{label:"Elig Initiated Date", value:initDate, available:[...new Set((window.ervDashRows()||[]).map(r=>r.eligInit))], onChange:setInitDate}}
             filterFields={ELIG_DASH_FILTER_FIELDS}
-            filterRows={window.ERV_ROWS||[]}
+            filterRows={window.ervDashRows()||[]}
             fieldFilters={fieldFilters}
             onFieldFilters={setFieldFilters}
           />
@@ -637,20 +646,16 @@ function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralN
                   </div>
                   <LegendRow color="#61AA6B" label="Active Coverage" value={m.cov.active} valueStyle={{ marginRight: 4 }} onClick={()=>onAlertNav&&onAlertNav({type:"status",status:"active"})} />
                   <LegendRow color="#F87D7C" label="Inactive Coverage" value={m.cov.inactive} valueStyle={{ marginRight: 4 }} onClick={()=>onAlertNav&&onAlertNav({type:"status",status:"inactive"})} />
-                  <LegendRow color="#91DCF7" label="Mixed Coverage" value={p2(m.cov.mixed)} divider={false} valueStyle={{ marginRight: 4 }} onClick={()=>onAlertNav&&onAlertNav({type:"status",status:"mixed"})} />
+                  <LegendRow color="#91DCF7" label="Mixed Coverage" value={p2(m.cov.mixed)} valueStyle={{ marginRight: 4 }} onClick={()=>onAlertNav&&onAlertNav({type:"status",status:"mixed"})} />
+                  <LegendRow color="#F8C87C" label="Exceptions" value={p2(m.cov.exception)} divider={false} valueStyle={{ marginRight: 4 }} onClick={()=>onAlertNav&&onAlertNav({type:"status",status:"exception"})} />
                 </div>
                 <Donut size={196} thickness={32}
-                  segments={[{ value: m.cov.active, color: "#61AA6B" }, { value: m.cov.inactive, color: "#F87D7C" }, { value: Math.max(m.cov.mixed,0.001), color: "#91DCF7" }]}
+                  segments={[{ value: m.cov.active, color: "#61AA6B" }, { value: m.cov.inactive, color: "#F87D7C" }, { value: Math.max(m.cov.mixed,0.001), color: "#91DCF7" }, { value: Math.max(m.cov.exception,0.001), color: "#F8C87C" }]}
                   centerTop="Total Cov.Status" centerBottom={m.cov.total} />
               </div>
             </DashCard>
 
-            <DashCard title="Eligibility Alert Summary" right={<SortByBtn />} style={{ height: 294 }}
-              bodyClass="hide-sb" bodyStyle={{ justifyContent: "flex-start", overflowY: "auto", paddingTop: 4 }}>
-              <div>
-                {m.alerts.map(([l,v]) => <BarRow key={l} label={l} value={v} max={10} onClick={()=>onAlertNav&&onAlertNav({type:"alert",label:l})} />)}
-              </div>
-            </DashCard>
+            <DistTable title="Eligibility Alert Summary" col="Alert" items={m.alerts.map(([l,v]) => [l, m.n ? v / m.n * 100 : 0, "#2E8FC7"])} n={m.n} onRow={(v)=>onAlertNav&&onAlertNav({type:"alert",label:v})} />
 
             <DashCard title="Gateway Distribution" style={{ height: 294 }}>
               <HBarChart data={m.gwBars} xLabel="No. of Patients" labelW={110} onBar={(b)=>onAlertNav&&onAlertNav({type:"field",field:"gw",value:b.label==="Manual"?"":b.label,label:"Gateway: "+b.label})} />
@@ -692,7 +697,7 @@ function DashboardView({ onPatient, onAlertNav, onAuthNav, onPcrNav, onReferralN
             <span style={{ marginLeft: "auto" }}><SortByBtn /></span>
           </div>
           <div className="ws-scrollbody" style={{ border: "1px solid #F1E4E4", borderRadius: 9, background: "#fff", overflow: "hidden auto", maxHeight: 392, boxShadow: "0 1px 3px rgba(86,86,86,.06)" }}>
-            {m.alerts.map(([l,v],i) => <AlertRow key={l} label={l} count={p2(v)} alt={i%2===1} onClick={()=>onAlertNav&&onAlertNav({review:true,type:"alert",label:l})} />)}
+            {m.alertsOpen.map(([l,v],i) => <AlertRow key={l} label={l} count={p2(v)} alt={i%2===1} onClick={()=>onAlertNav&&onAlertNav({review:true,type:"alert",label:l})} />)}
           </div>
 
           <div style={{ display: "flex", alignItems: "center", marginTop: 28, marginBottom: 12 }}>
@@ -765,7 +770,7 @@ function ChartLegend({ series }) {
   );
 }
 
-function StackedBarChart({ data, series, max, step, yLabel, barW = 46 }) {
+function StackedBarChart({ data, series, max, step, yLabel, barW = 46, onBar }) {
   const plotH = 168;
   const ticks = []; for (let t = max; t >= 0; t -= step) ticks.push(+t.toFixed(2));
   return (
@@ -787,7 +792,7 @@ function StackedBarChart({ data, series, max, step, yLabel, barW = 46 }) {
                 <div key={d.label} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end", height: "100%" }}>
                   <div style={{ font: "500 13px Roboto", color: "#3A424A", marginBottom: 5 }}>{d.total != null ? d.total : tot}</div>
                   <div style={{ width: barW, height: `${(tot / max) * 100}%`, display: "flex", flexDirection: "column-reverse", borderRadius: "3px 3px 0 0", overflow: "hidden" }}>
-                    {series.map(s => <div key={s.key} style={{ background: s.color, height: `${((d.values[s.key] || 0) / (tot || 1)) * 100}%` }} />)}
+                    {series.map(s => <div key={s.key} onClick={onBar && (d.values[s.key] || 0) ? () => onBar(d, s.key) : undefined} title={onBar ? `${s.name}: ${d.values[s.key] || 0} · Click to view` : undefined} style={{ background: s.color, height: `${((d.values[s.key] || 0) / (tot || 1)) * 100}%`, cursor: onBar && (d.values[s.key] || 0) ? "pointer" : "default" }} />)}
                   </div>
                 </div>
               );
@@ -908,7 +913,7 @@ const OASIS_FILE_SERIES = [
   { id: "up",   label: "Files Uploaded to iQIES",    color: "#2E8FCF" },
   { id: "val",  label: "Downloaded Validation Files", color: "#F8C96A" },
 ];
-function GroupedBarChart({ data, series, max, step, yLabel, barW = 7 }) {
+function GroupedBarChart({ data, series, max, step, yLabel, barW = 7, onBar }) {
   const plotH = 190;
   const ticks = []; for (let t = max; t >= 0; t = +(t - step).toFixed(2)) ticks.push(t);
   const [hover, setHover] = React.useState(null);
@@ -929,7 +934,7 @@ function GroupedBarChart({ data, series, max, step, yLabel, barW = 7 }) {
               {data.map(d => (
                 <div key={d.label} style={{ position: "relative", height: "100%", display: "flex", alignItems: "flex-end", gap: 2 }}
                   onMouseEnter={() => setHover(d.label)} onMouseLeave={() => setHover(null)}>
-                  {series.map(s => <div key={s.id} title={`${s.label}: ${d.values[s.id] || 0}`} style={{ width: barW, height: `${Math.max(((d.values[s.id] || 0) / max) * 100, 0)}%`, minHeight: (d.values[s.id] || 0) > 0 ? 2 : 0, background: s.color, borderRadius: "2px 2px 0 0" }} />)}
+                  {series.map(s => <div key={s.id} onClick={onBar && (d.values[s.id] || 0) ? () => onBar(d, s.id) : undefined} title={`${s.label}: ${d.values[s.id] || 0}${onBar ? " · Click to view" : ""}`} style={{ cursor: onBar && (d.values[s.id] || 0) ? "pointer" : "default", width: barW, height: `${Math.max(((d.values[s.id] || 0) / max) * 100, 0)}%`, minHeight: (d.values[s.id] || 0) > 0 ? 2 : 0, background: s.color, borderRadius: "2px 2px 0 0" }} />)}
                   {hover === d.label && (
                     <div style={{ position: "absolute", bottom: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)", background: "#fff", border: "1px solid #E4E9F0", borderRadius: 6, boxShadow: "0 4px 12px rgba(15,23,42,0.12)", padding: "8px 10px", zIndex: 5, whiteSpace: "nowrap", display: "flex", flexDirection: "column", gap: 4, pointerEvents: "none" }}>
                       <span style={{ font: "500 12px/16px Roboto", color: "#0f172a" }}>{d.label}</span>
@@ -952,7 +957,7 @@ function GroupedBarChart({ data, series, max, step, yLabel, barW = 7 }) {
   );
 }
 
-function SimpleBarChart({ data, max, step, yLabel, unit = "", color = "#4C9FD1", barW = 42, onBar }) {
+function SimpleBarChart({ data, max, step, yLabel, unit = "", color = "#4C9FD1", barW = 42, onBar, xLabel }) {
   const plotH = 168;
   const ticks = []; for (let t = max; t >= 0; t = +(t - step).toFixed(2)) ticks.push(t);
   const dec = step < 1 ? 1 : 0;
@@ -975,6 +980,7 @@ function SimpleBarChart({ data, max, step, yLabel, unit = "", color = "#4C9FD1",
         <div style={{ marginLeft: 42, marginRight: 4, display: "flex", justifyContent: "space-around", marginTop: 9 }}>
           {data.map(d => <span key={d.label} style={{ font: "400 12px/16px Roboto", color: "#6A717D" }}>{d.label}</span>)}
         </div>
+        {xLabel && <div style={{ marginLeft: 42, marginRight: 4, textAlign: "center", marginTop: 4, font: "400 12px/16px Roboto", color: "#8A94A6" }}>{xLabel}</div>}
       </div>
     </div>
   );
@@ -1671,7 +1677,7 @@ function PCRDashboard({ onNav }) {
           <div style={{ background: "#fff", border: "1px solid #F3E0E0", borderRadius: 9, boxShadow: "0 1px 3px rgba(86,86,86,.06)", display: "flex", alignItems: "center", padding: "16px 18px", marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <WarnGlyph />
-              <span style={{ font: "500 19px/23px Roboto", color: "#3A424A" }}>PCR Action Items</span>
+              <span style={{ font: "500 19px/23px Roboto", color: "#3A424A" }}>Action Items</span>
             </div>
             <span style={{ marginLeft: "auto", font: "400 15px/20px Roboto", color: "#6A717D" }}><span style={{ color: "#CF1322" }}>{nonAffOpen.length + partialOpen.length + naTotal + intTotal} Items</span> Needs Review</span>
           </div>
@@ -1729,10 +1735,101 @@ function PCRDashboard({ onNav }) {
 const REF_DASH_FILTER_FIELDS = [
   { key: "agency",    label: "Agency" },
   { key: "branch",    label: "Branch" },
-  { key: "payor",     label: "Payer" },
+  { key: "payor",     label: "Primary Plan" },
   { key: "zip",       label: "Zip Code" },
   { key: "refSource", label: "Referral Source" },
 ];
+function PreVerifDashboard({ onNav }) {
+  const [, setTick] = useDash(0);
+  React.useEffect(() => { if (window.IPE_ROWS) return; const t = setInterval(() => { if (window.IPE_ROWS) { clearInterval(t); setTick(x => x + 1); } }, 300); return () => clearInterval(t); }, []);
+  const rows = window.IPE_ROWS || [];
+  const n = rows.length;
+  const go = (f) => { window.__ipeFocus = f || null; onNav && onNav({}); };
+  const covMap = { "All Requests": null, Active: { cov: "accepted" }, Inactive: { cov: "declined" }, Mixed: { cov: "mixed" }, Exceptions: { cov: "ineligible" } };
+  const pct = (c) => n ? Math.round(c / n * 100) + "%" : "0%";
+  const seg = (l, f, c) => [l, rows.filter(f).length, c];
+  const covSeg = [seg("Active", r => r.cov === "accepted", "#61AA6B"), seg("Inactive", r => r.cov === "declined", "#F87D7C"), seg("Mixed", r => r.cov === "mixed", "#618EAA"), seg("Exceptions", r => r.cov === "ineligible", "#F8C87C")];
+  const refSeg = [seg("Accept or Decline", r => r.referralStatus === "Accept or Decline", "#618EAA"), seg("Auto Accept", r => r.referralStatus === "Auto Accept", "#61AA6B"), seg("Auto Decline", r => r.referralStatus === "Auto Decline", "#F87D7C"), seg("Not specified", r => !r.referralStatus || r.referralStatus === "Not specified", "#B7C2D0")];
+  const mailSeg = [seg("Sent", r => r.emailSent === "Yes", "#61AA6B"), seg("Not Sent", r => r.emailSent === "No", "#F87D7C")];
+  const tagSeg = [seg("Assigned", r => r.completedTag, "#61AA6B"), seg("Not Assigned", r => !r.completedTag, "#B7C2D0")];
+  const impSeg = [seg("Imported", r => r.importAttachment, "#61AA6B"), seg("Not Imported", r => !r.importAttachment, "#B7C2D0")];
+  const atSeg = [seg("Completed", r => r.at === "thumb", "#61AA6B"), seg("Needs Attention", r => r.at === "warning", "#F8C87C"), seg("In Progress", r => r.at === "hourglass", "#4C9FD1")];
+  const exRows = rows.filter(r => r.exReason);
+  const exColors = ["#F8C87C", "#618EAA", "#A18B6D", "#7C6BD6"];
+  const exSeg = (window.IPE_EXC_REASONS || []).map((l, i) => [l, exRows.filter(r => r.exReason === l).length, exColors[i % exColors.length]]);
+  const gwM = {}; rows.forEach(r => { const k = r.gw || "Not Available"; gwM[k] = (gwM[k] || 0) + 1; });
+  const gwData = Object.keys(gwM).sort((a, b) => gwM[b] - gwM[a]).map(k => ({ label: k, value: gwM[k], color: "#618EAA" }));
+  const naRows = rows.filter(r => r.at === "warning");
+  const naM = {}; naRows.forEach(r => { const k = r.atReason || "Unspecified reason"; naM[k] = (naM[k] || 0) + 1; });
+  const stats = [["All Requests", n], ["Active", covSeg[0][1]], ["Inactive", covSeg[1][1]], ["Mixed", covSeg[2][1]], ["Exceptions", covSeg[3][1]]];
+  const DonutCard = ({ title, tip, segs, legendW, fmap }) => { const tot = segs.reduce((a, x) => a + x[1], 0); return (
+    <DashCard title={title} info={tip} style={{ height: 250 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 28, flex: 1 }}>
+        <Donut size={150} thickness={26} segments={segs.map(x => ({ value: x[1] || 0.001, color: x[2], title: x[0] + ": " + x[1], label: x[0] }))} onSeg={s => go(fmap && fmap(s.label))} centerTop={p2(tot)} centerBottom="Records" centerTopSize={18} centerTopWeight={600} centerTopY="47%" centerBottomSize={10} centerBottomWeight={500} centerBottomY="61%" />
+        <div style={{ flex: "0 1 " + (legendW || 220) + "px", minWidth: 0 }}>{segs.map((x, i) => <LegendRow key={x[0]} color={x[2]} label={x[0]} value={p2(x[1]) + "  ·  " + (tot ? Math.round(x[1] / tot * 100) : 0) + "%"} divider={i < segs.length - 1} onClick={x[1] ? () => go(fmap && fmap(x[0])) : undefined} />)}</div>
+      </div>
+    </DashCard>
+  ); };
+  const BarCard = ({ title, data, labelW, tip }) => (
+    <DashCard title={title} info={tip} style={{ height: 250 }}>
+      <HBarChart data={data} xLabel="No. Of Records" labelW={labelW || 160} onBar={d => go(title + ": " + d.label)} />
+    </DashCard>
+  );
+  const termRows = naRows.filter(r => r.atGroup !== "failed"), failRows = naRows.filter(r => r.atGroup === "failed");
+  const reasonsOf = (rs) => { const m = {}; rs.forEach(r => { const t = r.atReason || "Unspecified reason"; (m[t] = m[t] || []).push(r); }); return Object.keys(m).sort((x, y) => m[y].length - m[x].length).map(k => ({ reason: k, n: m[k].length })); };
+  const exceptions = rows.filter(r => r.cov === "ineligible"), mixed = rows.filter(r => r.cov === "mixed");
+  const actionN = exceptions.length + naRows.length;
+  const [aiTab, setAiTab] = useDash("attention");
+  return (
+    <div style={{ display: "flex", alignItems: "stretch" }}>
+      <div style={{ flex: "1 1 0", minWidth: 0 }}>
+        <div className="ws-scrollbody" style={{ padding: "20px 32px 32px", height: "calc(100vh - 190px)", overflowY: "auto", boxSizing: "border-box" }}>
+          <div style={{ font: "500 18px/22px Roboto", color: "#0f172a" }}>Eligibility Pre-Verification Summary</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(" + stats.length + ", minmax(0, 1fr))", gap: 9, marginTop: 16 }}>
+            {stats.map(([l, c]) => <div key={l} style={{ display: "flex", minWidth: 0 }}><PCRStatCard label={l} value={p2(c)} pct={pct(c)} count={p2(c)} fill onClick={() => go(covMap[l])} /></div>)}
+          </div>
+          <div style={{ font: "500 16px/20px Roboto", color: "#3A424A", margin: "24px 0 12px" }}>Pre-Verification Analytics</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(420px, 1fr))", gap: 18 }}>
+            <DonutCard title="Exception Reasons" fmap={l => ({ cov: "ineligible", reason: l })} segs={exSeg} legendW={300} tip="Exceptions records, by reason." />
+            <DonutCard title="Referral Status" fmap={l => ({ ref: l })} segs={refSeg} tip="Final referral decision. Auto Accept / Auto Decline are decided by the rules engine." />
+            <DonutCard title="Automation (AT) Status" fmap={l => ({ at: { "Completed": "completed", "Needs Attention": "warning", "In Progress": "inprogress" }[l] })} segs={atSeg} />
+          </div>
+        </div>
+      </div>
+      <div style={{ position: "relative", zIndex: 2, width: 560, flexShrink: 0, background: "#fff", boxShadow: "-10px 0 24px 0 #1C2D420C" }}>
+        <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 51, background: "#FFF1F1" }} />
+        <div style={{ position: "relative", padding: "16px 20px 28px 32px", display: "flex", flexDirection: "column", minHeight: "calc(100vh - 190px)" }}>
+          <div style={{ background: "#fff", border: "1px solid #F3E0E0", borderRadius: 9, boxShadow: "0 1px 3px rgba(86,86,86,.06)", display: "flex", alignItems: "center", padding: "16px 18px", marginBottom: 16 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><WarnGlyph /><span style={{ font: "500 19px/23px Roboto", color: "#3A424A" }}>Action Items</span></div>
+            <span style={{ marginLeft: "auto", font: "400 15px/20px Roboto", color: "#6A717D", whiteSpace: "nowrap" }}><span style={{ color: "#CF1322" }}>{actionN} Items</span> Needs Review</span>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", marginBottom: 12 }}>
+            <span style={{ font: "500 18px/22px Roboto", color: "#3A424A" }}>Coverage Status</span>
+            <span style={{ marginLeft: 10, background: "#FFE7E6", color: "#CF1322", borderRadius: 999, padding: "1px 9px", font: "500 13px Roboto" }}>{p2(exceptions.length)}</span>
+          </div>
+          <BigActionRow noIcon label="Exceptions" count={p2(exceptions.length)} onClick={() => go({ cov: "ineligible" })} />
+          <div style={{ display: "flex", alignItems: "center", marginTop: 20, marginBottom: 12 }}>
+            <span style={{ font: "500 18px/22px Roboto", color: "#3A424A" }}>Automation Action Items</span>
+            <span style={{ marginLeft: "auto" }}><SortByBtn /></span>
+          </div>
+          <div style={{ border: "1px solid #F1E4E4", borderRadius: 9, background: "#fff", overflow: "hidden auto", boxShadow: "0 1px 3px rgba(86,86,86,.06)", flex: "1 1 auto", minHeight: 0 }} className="ws-scrollbody">
+            <div style={{ display: "flex", alignItems: "center", borderBottom: "1px solid #F1E4E4", padding: "0 18px" }}>
+              <button type="button" onClick={() => setAiTab("attention")} style={{ background: "transparent", border: "none", cursor: "pointer", padding: "14px 4px 12px", display: "inline-flex", alignItems: "center", gap: 8, font: "500 15px/20px Roboto", color: "#3A424A", borderBottom: "2px solid #CF1322", marginBottom: -1 }}>
+                Needs Attention<span style={{ background: "#CF1322", color: "#fff", borderRadius: 999, padding: "1px 8px", font: "500 12px/18px Roboto" }}>{p2(naRows.length)}</span>
+              </button>
+            </div>
+            <AutomationGroup title="Terminated" sub="Business Exception" count={p2(termRows.length)} defaultOpen onNav={() => go({ at: "warning", atReasons: reasonsOf(termRows).map(x => x.reason) })}>
+              {reasonsOf(termRows).map(x => <AutomationItem key={x.reason} label={x.reason} count={p2(x.n)} onClick={() => go({ at: "warning", atReasons: [x.reason] })} />)}
+            </AutomationGroup>
+            <AutomationGroup title="Failed" sub="Technical Exception" count={p2(failRows.length)} defaultOpen onNav={() => go({ at: "warning", atReasons: reasonsOf(failRows).map(x => x.reason) })}>
+              {reasonsOf(failRows).map(x => <AutomationItem key={x.reason} label={x.reason} count={p2(x.n)} onClick={() => go({ at: "warning", atReasons: [x.reason] })} />)}
+            </AutomationGroup>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 const REF_RESP = [["Accepted","accepted","#61AA6B"],["Declined","declined","#F87D7C"],["Exceptions","ineligible","#F8C87C"]];
 const REF_RESP_V2 = [["Accepted","accepted","#61AA6B"],["Declined","declined","#F87D7C"],["User Decision","userDecision","#618EAA"],["Ineligible","ineligible","#A18B6D"],["Exceptions","exceptions","#F8C87C"]];
 const REF_HUB_COLORS = ["#156082","#618EAA","#F8C87C","#A18B6D","#7C6BD6","#4FC3B1"];
@@ -1991,7 +2088,7 @@ function ReferralDashboard({ onNav }) {
   const termReasons = reasonsOf(termRows), failReasons = reasonsOf(failRows);
   const valGroups = checks.map(([l, k]) => ({ reason: l + " not matched", rs: rows.filter(r => r[k] === "No") })).filter(x => x.rs.length);
   const agDeclined = rows.filter(r => r.agencyResp === "Declined");
-  const respAction = V2 ? [["User Decision", ud], ["Ineligible", inel], ["Exceptions", exc]] : [["Exceptions", inel], ["Declined", dec]];
+  const respAction = V2 ? [["User Decision", ud], ["Exceptions", exc]] : [["Exceptions", inel], ["Declined", dec]];
   const respActionN = respAction.reduce((s, x) => s + x[1].length, 0);
   const rulesPending = rows.filter(r => rulesOf(r) === "Pending");
   const total = new Set(respAction.flatMap(x => x[1]).concat(naRows).map(r => r.id)).size;
@@ -2034,7 +2131,7 @@ function ReferralDashboard({ onNav }) {
         <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 51, background: "#FFF1F1" }} />
         <div style={{ position: "relative", padding: "16px 20px 28px 32px", display: "flex", flexDirection: "column", minHeight: "calc(100vh - 190px)" }}>
           <div style={{ background: "#fff", border: "1px solid #F3E0E0", borderRadius: 9, boxShadow: "0 1px 3px rgba(86,86,86,.06)", display: "flex", alignItems: "center", padding: "16px 18px", marginBottom: 16 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><WarnGlyph /><span style={{ font: "500 19px/23px Roboto", color: "#3A424A" }}>E-referral Action Items</span></div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><WarnGlyph /><span style={{ font: "500 19px/23px Roboto", color: "#3A424A" }}>Action Items</span></div>
             <span style={{ marginLeft: "auto", font: "400 15px/20px Roboto", color: "#6A717D" }}><span style={{ color: "#CF1322" }}>{total} Items</span> Needs Review</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", marginBottom: 12 }}>
@@ -2345,7 +2442,7 @@ function AssessmentDashboard() {
           <div style={{ background: "#fff", border: "1px solid #F3E0E0", borderRadius: 9, boxShadow: "0 1px 3px rgba(86,86,86,.06)", display: "flex", alignItems: "center", padding: "16px 18px", marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <WarnGlyph />
-              <span style={{ font: "500 19px/23px Roboto", color: "#3A424A" }}>Assessment Action Items</span>
+              <span style={{ font: "500 19px/23px Roboto", color: "#3A424A" }}>Action Items</span>
             </div>
             <span style={{ marginLeft: "auto", font: "400 15px/20px Roboto", color: "#6A717D" }}><span style={{ color: "#CF1322" }}>{longPending + multiReject + freqMsgs} Items</span> Needs Review</span>
           </div>
@@ -2601,7 +2698,7 @@ function NotificationsDashboard({ onNav: onNavRaw }) {
           <div style={{ background: "#fff", border: "1px solid #F3E0E0", borderRadius: 9, boxShadow: "0 1px 3px rgba(86,86,86,.06)", display: "flex", alignItems: "center", padding: "16px 18px", marginBottom: 16 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <WarnGlyph />
-              <span style={{ font: "500 19px/23px Roboto", color: "#3A424A" }}>Notification Action Items</span>
+              <span style={{ font: "500 19px/23px Roboto", color: "#3A424A" }}>Action Items</span>
             </div>
             <span style={{ marginLeft: "auto", font: "400 15px/20px Roboto", color: "#6A717D" }}><span style={{ color: "#CF1322" }}>{naTotal + niOpen.length + failOpen.length} Items</span> Needs Review</span>
           </div>
@@ -2641,7 +2738,7 @@ const ESD_COV = ["active", "inactive", "exception"];
 function eligSectionRows(section) {
   const H = window.HCHB;
   if (H && H.ervSectionRows) { try { return H.ervSectionRows(section); } catch (e) {} }
-  const pool = (H && H.ERV_ROWS) || window.ERV_ROWS || [];
+  const pool = (H && H.ERV_ROWS) || window.ervDashRows() || [];
   return pool.slice(0, 14).map((r, i) => {
     const c = { id: section + "-" + r.id, name: r.name, mrn: r.mrn, agency: r.agency, branch: r.branch, episodeId: r.episodeId || ("EP" + String(100340 + i)),
       ehrSync: i % 5 !== 0, at: ["thumb", "warning", "inprogress"][i % 3], alerts: i % 3 === 0 ? 2 : 0, eligInit: r.eligInit, cov: ESD_COV[i % 3], alertStatus: ["open", "adjudicated", "escalated"][i % 3] };
@@ -2665,7 +2762,7 @@ function EligSectionDashboard({ section, onNav }) {
   const bizK = isAlert ? "alertStatus" : "cov";
   const stats = [{ label: "All Records", value: p2(n), onClick: () => go({}) }, ...(isAlert ? [["open", "Open"], ["adjudicated", "Adjudicated"], ["escalated", "Escalated"]] : [["active", "Active"], ["inactive", "Inactive"], ["exception", "Exception"]]).map(([k, l]) => ({ label: l, pct: pct(count(bizK, k)), count: p2(count(bizK, k)), onClick: () => go({ biz: k }) }))];
   const split = (k, defs) => defs.map(([v, l, c]) => ({ k: v, l, c, v: count(k, v) }));
-  const donut = (title, items, center) => { const tot = items.reduce((s, x) => s + x.v, 0); return (
+  const donut = (title, items, center, pick) => { const onPick = pick ? (k) => go(pick(k)) : null; const tot = items.reduce((s, x) => s + x.v, 0); return (
     <DashCard title={title} info style={{ height: 300 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 36, flex: 1 }}>
         <Donut size={180} thickness={30} segments={items.map(x => ({ value: x.v || 0.001, color: x.c, title: x.l + " — " + x.v + (onPick ? " · Click to view" : ""), k: x.k }))} onSeg={onPick ? (sg) => onPick(sg.k) : undefined} centerTop={tot} centerBottom={center} centerTopSize={18} centerTopWeight={600} centerTopY="47%" centerBottomSize={10} centerBottomWeight={500} centerBottomY="61%" />
@@ -2695,14 +2792,14 @@ function EligSectionDashboard({ section, onNav }) {
             <div style={{ font: "500 16px/20px Roboto", color: "#3A424A" }}>{isAlert ? "Alert Adjudication Analytics" : "HO Intake Analytics"}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gridAutoRows: "300px", gap: 18 }}>
               {isAlert ? <>
-                {donut("Alert Status Breakup", split("alertStatus", [["open", "Open", "#F8C87C"], ["adjudicated", "Adjudicated", "#61AA6B"], ["escalated", "Escalated", "#F87D7C"]]), "ALERTS")}
-                {donut("Workflow Verified", split("wfVerified", [["Yes", "Verified", "#156082"], ["No", "Not Verified", "#A18B6D"]]), "RECORDS")}
+                {donut("Alert Status Breakup", split("alertStatus", [["open", "Open", "#F8C87C"], ["adjudicated", "Adjudicated", "#61AA6B"], ["escalated", "Escalated", "#F87D7C"]]), "ALERTS", (k) => ({ biz: k }))}
+                {donut("Workflow Verified", split("wfVerified", [["Yes", "Verified", "#156082"], ["No", "Not Verified", "#A18B6D"]]), "RECORDS", (k) => ({ field: "wfVerified", value: k, label: "Workflow Verified: " + k }))}
                 {bars("Payor Type Distribution", "payorType")}
                 {bars("EHR Stage", "ehrStage")}
               </> : <>
-                {donut("Coverage Status", split("cov", [["active", "Active", "#61AA6B"], ["inactive", "Inactive", "#F87D7C"], ["exception", "Exception", "#F8C87C"]]), "RECORDS")}
-                {donut("F2F Required", split("f2f", [["Yes", "Required", "#156082"], ["No", "Not Required", "#91DCF7"]]), "RECORDS")}
-                {donut("EOB Type", split("eobType", [["New", "New", "#618EAA"], ["Discharge", "Discharge", "#A18B6D"]]), "RECORDS")}
+                {donut("Coverage Status", split("cov", [["active", "Active", "#61AA6B"], ["inactive", "Inactive", "#F87D7C"], ["exception", "Exception", "#F8C87C"]]), "RECORDS", (k) => ({ biz: k }))}
+                {donut("F2F Required", split("f2f", [["Yes", "Required", "#156082"], ["No", "Not Required", "#91DCF7"]]), "RECORDS", (k) => ({ field: "f2f", value: k, label: "F2F Required: " + k }))}
+                {donut("EOB Type", split("eobType", [["New", "New", "#618EAA"], ["Discharge", "Discharge", "#A18B6D"]]), "RECORDS", (k) => ({ field: "eobType", value: k, label: "EOB Type: " + k }))}
                 {bars("Admit Benefit Period", "benefitPeriod")}
               </>}
             </div>
@@ -2713,7 +2810,7 @@ function EligSectionDashboard({ section, onNav }) {
         <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: 51, background: "#FFF1F1" }} />
         <div style={{ position: "relative", padding: "16px 20px 28px 32px", display: "flex", flexDirection: "column", minHeight: "calc(100vh - 190px)" }}>
           <div style={{ background: "#fff", border: "1px solid #F3E0E0", borderRadius: 9, boxShadow: "0 1px 3px rgba(86,86,86,.06)", display: "flex", alignItems: "center", padding: "16px 18px", marginBottom: 16 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><WarnGlyph /><span style={{ font: "500 19px/23px Roboto", color: "#3A424A" }}>{isAlert ? "Alert Action Items" : "HO Intake Action Items"}</span></div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}><WarnGlyph /><span style={{ font: "500 19px/23px Roboto", color: "#3A424A" }}>Action Items</span></div>
             <span style={{ marginLeft: "auto", font: "400 15px/20px Roboto", color: "#6A717D" }}><span style={{ color: "#CF1322" }}>{total} Items</span> Needs Review</span>
           </div>
           {items.map(([l, c, nav]) => <BigActionRow key={l} label={l} count={p2(c)} onClick={() => go(nav)} />)}

@@ -270,12 +270,14 @@ function RemitsDenialView({ review }) {
   const [sortKey, setSortKey] = useRM(null);
   const [sortDir, setSortDir] = useRM("asc");
   const [reviewed, setReviewed] = useRM({});
+  const [idsF, setIdsF] = useRM(()=>(()=>{const p=window.__v2PendingIds;if(p&&p.kind==="denial"){window.__v2PendingIds=null;return p;}return null;})());
   const onSort = k => { if (sortKey===k) setSortDir(d=>d==="asc"?"desc":"asc"); else { setSortKey(k); setSortDir("asc"); } };
 
   let pool = fieldFilters.length ? RM_ROWS.filter(r=>fieldFilters.every(f=>f.values.includes(r[f.field]))) : RM_ROWS;
+  if (idsF) pool = pool.filter(r=>idsF.ids.includes((r.id||(r.mrn+"|"+r.name+"|"+(r.auditDate||r.trigger||"")))));
   React.useEffect(()=>{ setFieldFilters([]); setSortKey(null); },[hchb]);
   if (search.trim()) { const q = search.toLowerCase(); pool = pool.filter(r=>(hchb?[r.name,r.pcn,r.paymentId,r.chPayor,r.chInsCode,r.denialCodes.join(" ")]:[r.acct,r.name,r.mrn,r.wsPaymentId,r.agency,r.wsPayer,r.wsIns,r.wsDenials.join(" ")]).join(" ").toLowerCase().includes(q)); }
-  if (review) pool = pool.filter(r=>r.at==="warning" && !reviewed[r.id]);
+  if (review) pool = pool.filter(r=>(idsF || r.at==="warning") && !reviewed[r.id]);
   const card = RM_AT_CARDS.find(c=>c.id===atFilter);
   let rows = card ? pool.filter(card.match) : pool;
   window.useBRScope("remits", rows, reviewed, setReviewed);
@@ -286,8 +288,8 @@ function RemitsDenialView({ review }) {
     <div style={{background:"#fff",minHeight:"100%",display:"flex",flexDirection:"column"}}>
       {Bar && <Bar dateLabel={hchb?"Trans Init Date : 04/01/25 – 04/30/25":"Transaction Arrived Date : 04/01/25 – 04/30/25"} searchValue={search} onSearch={setSearch}
         filterFields={hchb?RM_FILTER_FIELDS:RMW_FILTERS} filterRows={RM_ROWS} fieldFilters={fieldFilters} onFieldFilters={setFieldFilters}
-        onClearFilters={fieldFilters.length?()=>setFieldFilters([]):null}
-        chips={review?[{id:"rv",label:"Review Mode: Needs Attention, Not Reviewed"}]:[]} />}
+        onClearFilters={(fieldFilters.length||idsF)?()=>{ setFieldFilters([]); setIdsF(null); }:null}
+        chips={[...(idsF?window.v2IdsChips(idsF,setIdsF,rows.length,review):[]), ...(review&&!idsF?[{id:"rv",label:"Review Mode: Needs Attention, Not Reviewed"}]:[])]} />}
       <div style={{padding:"18px 24px 14px",display:"flex",alignItems:"flex-start",gap:24,borderBottom:"1px solid #e2e8f0"}}>
         <div>
           <div style={{font:"500 15px/20px Roboto",color:"#0f172a"}}>Denial Management</div>
@@ -404,6 +406,7 @@ function RemitsCashPostingView() {
   const [sortDir, setSortDir] = useRM("asc");
   const [reviewed, setReviewed] = useRM({});
   const onReviewed = id => setReviewed(s=>({...s,[id]:!s[id]}));
+  const [idsF, setIdsF] = useRM(()=>(()=>{const p=window.__v2PendingIds;if(p&&p.kind==="cash"){window.__v2PendingIds=null;return p;}return null;})());
   React.useEffect(()=>{ setFieldFilters([]); setSortKey(null); },[hchb]);
   const COLS = hchb ? CP_COLS_HCHB : CP_COLS_WS;
   const GRID = COLS.map(c=>c[2]).join(" ");
@@ -411,6 +414,7 @@ function RemitsCashPostingView() {
   const onSort = k => { if (sortKey===k) setSortDir(d=>d==="asc"?"desc":"asc"); else { setSortKey(k); setSortDir("asc"); } };
 
   let pool = fieldFilters.length ? CP_ROWS.filter(r=>fieldFilters.every(f=>f.values.includes(r[f.field]))) : CP_ROWS;
+  if (idsF) pool = pool.filter(r=>idsF.ids.includes((r.id||(r.mrn+"|"+r.name+"|"+(r.auditDate||r.trigger||"")))));
   if (search.trim()) { const q = search.toLowerCase(); pool = pool.filter(r=>COLS.map(c=>String(r[c[0]])).join(" ").toLowerCase().includes(q)); }
   const card = RM_AT_CARDS.find(c=>c.id===atFilter);
   let rows = card ? pool.filter(card.match) : pool;
@@ -430,7 +434,7 @@ function RemitsCashPostingView() {
     <div style={{background:"#fff",minHeight:"100%",display:"flex",flexDirection:"column"}}>
       {Bar && <Bar dateLabel="Payment Date : 04/01/25 – 04/30/25" searchValue={search} onSearch={setSearch}
         filterFields={hchb?CP_FILTERS_HCHB:CP_FILTERS_WS} filterRows={CP_ROWS} fieldFilters={fieldFilters} onFieldFilters={setFieldFilters}
-        onClearFilters={fieldFilters.length?()=>setFieldFilters([]):null} chips={[]} />}
+        onClearFilters={(fieldFilters.length||idsF)?()=>{ setFieldFilters([]); setIdsF(null); }:null} chips={idsF?window.v2IdsChips(idsF,setIdsF,rows.length):[]} />}
       <div style={{padding:"18px 24px 14px",display:"flex",alignItems:"flex-start",gap:24,borderBottom:"1px solid #e2e8f0"}}>
         <div>
           <div style={{font:"500 15px/20px Roboto",color:"#0f172a"}}>Cash Posting</div>

@@ -374,6 +374,51 @@ const SAMPLE_PAYLOADS = {
   const pt = d.benefits.find(b => /Physical/.test(b.name));
   if (pt) { pt.fields.copay[2] = null; pt.fields.co_insurance[2] = null; pt.fields.visit_limit[2] = null; pt.fields.visits_used[2] = null; }
   SAMPLE_PAYLOADS.guy_hawkins = g;
+  const na = JSON.parse(JSON.stringify(g)); na.label = "Guy Hawkins — no alerts"; na.hidden = true; na.data.alerts = []; SAMPLE_PAYLOADS.guy_noalerts = na;
+  const clone = (label) => { const c = JSON.parse(JSON.stringify(g)); c.label = label; c.noTweaks = true; c.hidden = true; return c; };
+  const m = clone("Mixed coverage — HumanaChoice (PPO)");
+  m.data.additionalCoverage = (m.data.additionalCoverage||[]).map(a => ({ ...a, status:"Active" }));
+  m.data.alerts = [
+    { kind:"warning", title:"Mixed Coverage detected", body:"More than one active coverage on the plan. Verify primary/secondary order before scheduling." },
+    { kind:"info",    title:"Coordination of Benefits", body:"Secondary coverage is active — confirm billing order at intake." },
+  ];
+  SAMPLE_PAYLOADS.guy_mixed = m;
+  const x = clone("Inactive coverage — HumanaChoice (PPO)");
+  Object.assign(x.data.plan, { status:"inactive", endDate:"03/31/2025" });
+  x.data.additionalCoverage = [];
+  x.data.alerts = [{ kind:"warning", title:"Coverage is inactive", body:"Patient has no active coverage at this time. Verify payor and member ID before scheduling." }];
+  x.data.tiers = x.data.tiers.map(t => ({ ...t, deductible:{ total:null, used:null, remaining:null }, oop:{ total:null, used:null, remaining:null } }));
+  x.data.benefits.forEach(b => { b.status = "Not Covered"; });
+  SAMPLE_PAYLOADS.guy_inactive = x;
+  const L = SAMPLE_PAYLOADS.leslie_alexander.data;
+  const md = clone("Medicare — Part A/B");
+  const q = md.data;
+  q.patient = { ...q.patient, payorName:"Medicare", payorSource:"Medicare - Direct", planType:"Medicare" };
+  q.plan = JSON.parse(JSON.stringify(L.plan)); q.planResponse = JSON.parse(JSON.stringify(L.planResponse));
+  q.additionalCoverage = JSON.parse(JSON.stringify(L.additionalCoverage)); q.pcp = JSON.parse(JSON.stringify(L.pcp));
+  q.alerts = JSON.parse(JSON.stringify(L.alerts));
+  q.tiers = [
+    { name:"Member · Part A", deductible:{ total:1632, used:0, remaining:1632 }, oop:{ total:0, used:0, remaining:0 }, network:"in" },
+    { name:"Member · Part B", deductible:{ total:257, used:0, remaining:257 }, oop:{ total:0, used:0, remaining:0 }, network:"in" },
+  ];
+  q.benefits = [
+    { name:"Home Health", status:"Covered", columns:["Part A","Part B"], fields:{
+      auth_required:[false,false], copay:["$0","$0"], co_insurance:["0%","0%"],
+      service_deductible:[{ remaining:0, used:0, total:0 },{ remaining:257, used:0, total:257 }],
+      network_note:"Medicare FFS — no network restriction; no authorization required.",
+      payer_notes:["Episode-based (30-day periods); homebound status and face-to-face required.","Part B applies when no Part A stay precedes the episode."],
+      copay_note:["No copay for home health.","No copay for home health."], co_insurance_note:["Not applicable.","20% applies to DME only."] } },
+    { name:"Hospice", status:"Covered", columns:["Part A"], fields:{
+      auth_required:[false], copay:["$5 / Rx"], co_insurance:["5% respite"], payer_notes:["Terminal prognosis of 6 months or less certified by physician."],
+      copay_note:["Applies to outpatient drugs for symptom control."], co_insurance_note:["Inpatient respite care only."] } },
+    { name:"Skilled Nursing", status:"Covered", columns:["Part A"], fields:{
+      auth_required:[false], copay:["$0 days 1–20 / $217 days 21–100"], co_insurance:["—"], visit_limit:100, visits_used:0,
+      payer_notes:["Requires 3-day qualifying inpatient stay."] } },
+    { name:"Coordination of Benefits", status:"Covered", columns:["Primary","Secondary"], fields:{
+      auth_required:[false,false], copay:["—","—"], co_insurance:["—","—"],
+      payer_notes:["Medicare Secondary: No-Fault Auto primary (payer code 30).","STATE FARM INSURANCE CO. PR — 1234512345."] } },
+  ];
+  SAMPLE_PAYLOADS.guy_medicare = md;
 })();
 
 const COLORS = {
@@ -478,6 +523,7 @@ function TabBar({ active, onTab, onAutoLog, notifOnly }) {
       {<Tab k="elig" label="Eligibility Info" />}
       {<Tab k="auth" label="Authorization Info" />}
       {<Tab k="pcr" label="PCR Info" />}
+      {<Tab k="vpoc" label="VPOC Audit" />}
       {typeof window!=="undefined" && (window.V2_PATIENT_TABS||[]).map(([k,l]) => <Tab key={k} k={"v2"+k} label={l} />)}
       {<Tab k="referral" label="Ereferral Info" />}
       {<Tab k="eligAlert" label="Eligibility Alerts" />}
@@ -573,10 +619,10 @@ function TierCardDefault({ tier }) {
       </div>
       {hasDetails && (
         <div style={{display:"grid",gridTemplateColumns:`repeat(${[tier.copay,tier.coInsurance,tier.limitations].filter(isPresent).length}, minmax(0,1fr))`,gap:"20px 28px",marginTop:20,paddingTop:18,borderTop:"1px solid #f1f5f9"}}>
-          {[["Co Pay", tier.copay, "Visits", tier.copayNote], ["Co-Insurance", tier.coInsurance, "Visits", tier.coInsNote], ["Limitations", tier.limitations, null, tier.limitNote]].filter(r => isPresent(r[1])).map(([l,v,suf,note],i)=>(
+          {[["Co Pay", tier.copay, "Visits", tier.copayNote], ["Co-Insurance", tier.coInsurance, "Visits", tier.coInsNote], ["Limitations/Visit Exclusions", tier.limitations, null, tier.limitNote]].filter(r => isPresent(r[1])).map(([l,v,suf,note],i)=>(
             <div key={l} style={{minWidth:0}}>
               <div style={{font:"600 10px/14px Roboto",color:"#94a3b8",letterSpacing:"0.08em",textTransform:"uppercase",marginBottom:5}}>{l}</div>
-              <div style={{font:"600 24px/1 Roboto",color:"#0f172a",marginBottom:3}}>{v}{suf && <span style={{font:"400 12px/16px Roboto",color:"#94a3b8",marginLeft:6}}>{suf}</span>}</div>
+              <div style={{font:"600 24px/1 Roboto",color:"#0f172a",marginBottom:3}}>{(typeof v==="string" && /^\d+\s+\S/.test(v)) ? <React.Fragment>{v.match(/^\d+/)[0]}<span style={{font:"400 12px/16px Roboto",color:"#94a3b8",marginLeft:6}}>{v.replace(/^\d+\s+/,"")}</span></React.Fragment> : v}{suf && <span style={{font:"400 12px/16px Roboto",color:"#94a3b8",marginLeft:6}}>{suf}</span>}</div>
               {isPresent(note) && <div style={{font:"400 12px/16px Roboto",color:"#94a3b8"}}>Payer Notes: {note}</div>}
             </div>
           ))}
@@ -810,7 +856,7 @@ const FIELD_LABELS = {
   days_limit:"Days Limit", days_used:"Days Used",
   session_limit:"Session Limit", sessions_used:"Sessions Used",
   service_deductible:"Service Deductibles",
-  prior_auth_phone:"Prior Auth Phone", network_note:"Network Note", payer_notes:"Payer Notes", limitations:"Limitations",
+  prior_auth_phone:"Prior Auth Phone", network_note:"Network Note", payer_notes:"Payer Notes", limitations:"Limitations/Visit Exclusions", secondary_pcp:"Additional PCP",
   // Additional coverage + PCP info
   plan_name:"Plan Name",
   payor_id:"Payor ID",
@@ -1186,7 +1232,7 @@ function BenefitContentB({ fields, columns }) {
   });
   // service_deductible always renders LAST (below network_note), separated
   // from the rest by a divider line.
-  const keys = all.filter(k => k !== "service_deductible")
+  const keys = all.filter(k => k !== "service_deductible" && !["prior_auth_phone","network_note","payer_notes"].includes(k))
                   .concat(all.includes("service_deductible") ? ["service_deductible"] : []);
   return (
     <div style={{display:"grid",gridTemplateColumns: matrix ? "repeat(2, 1fr)" : "repeat(3, 1fr)",padding:"16px 18px",columnGap: matrix ? 48 : 0,rowGap:0,borderTop:"1px solid #f1f5f9"}}>
@@ -1196,7 +1242,7 @@ function BenefitContentB({ fields, columns }) {
         const isSvcDed = k === "service_deductible";
         // Only the deductible and the network note span the full row; ordinary
         // per-column fields stay one-per-cell so two sit side by side per row.
-        const isFull = k === "network_note" || isSvcDed;
+        const isFull = k === "network_note" || k === "secondary_pcp" || isSvcDed;
         const valStyle = { font:"500 14px/20px Roboto", color:"#0f172a" };
         if (k === "prior_auth_phone") { valStyle.color = "#2563eb"; valStyle.font = "500 13px/20px Roboto"; }
         return (
@@ -1277,7 +1323,7 @@ function BenefitContentC({ fields, columns }) {
                   );
                 })}
               </div>
-              {notes.length>0 && (
+              {false && notes.length>0 && (
                 <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit, minmax(120px, 1fr))",gap:"18px 28px",borderTop:"1px solid #f1f5f9",paddingTop:16}}>
                   {notes.map(k=>(
                     <div key={k} style={{minWidth:0}}>
@@ -1379,7 +1425,7 @@ function BenefitsList({ benefits, layout }) {
 // Generic accordion using the same layout vocabulary as Service Benefits
 // (A/B/C), but without a coverage badge. Used by Additional Coverage and
 // PCP Information sections so the visual language stays consistent.
-function InfoAccordion({ title, subtitle, fields, open, onToggle, layout }) {
+function InfoAccordion({ title, subtitle, fields, open, onToggle, layout, chip }) {
   const Content = layout === "B" ? BenefitContentB : layout === "C" ? BenefitContentC : BenefitContentA;
   const hasFields = fields && Object.keys(fields).some(k => isPresent(fields[k]) || fields[k]===false);
   return (
@@ -1405,6 +1451,7 @@ function InfoAccordion({ title, subtitle, fields, open, onToggle, layout }) {
           <div style={{font:"500 13px/18px Roboto",color:"#0f172a",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{title}</div>
           {subtitle && <div style={{font:"400 11px/14px Roboto",color:"#94a3b8",marginTop:2,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{subtitle}</div>}
         </div>
+        {chip && <span style={{flexShrink:0,background:"#f0faf2",border:"1px solid #b7e4c0",color:"#2e7d32",borderRadius:999,padding:"1px 10px",font:"500 12px/18px Roboto"}}>{chip}</span>}
       </div>
       {open && hasFields && <Content fields={fields} />}
     </div>
@@ -1421,6 +1468,7 @@ function AdditionalCoverageList({ coverages, layout }) {
           key={i}
           title={`Additional Coverage ${String(i+1).padStart(2, "0")}`}
           subtitle={c.planName}
+          chip={c.status}
           fields={{
             plan_name:     c.planName,
             payor_id:      c.payorId,
@@ -1448,6 +1496,7 @@ function PCPInformationCard({ pcp, layout }) {
         phone_number:     pcp.phoneNumber,
         pcp_group_number: pcp.pcpGroupNumber,
         address:          pcp.address,
+        secondary_pcp:    pcp.secondaryPcp || "Dr. Samuel Okafor · 615-555-0142 · NPI 1457392016",
       }}
       open={open}
       onToggle={()=>setOpen(v=>!v)}
@@ -1572,9 +1621,9 @@ function PlanVerificationCard({ plan, response }) {
             <span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:14,height:14,borderRadius:"50%",background:"rgba(255,255,255,0.25)",fontSize:10}}>{t.icon}</span>
             {t.badgeLabel}
           </span>
-          {isPresent(plan && plan.startDate) && (
+          {(isPresent(plan && plan.startDate) || status === "active") && (
             <div style={{font:"500 12px/16px Roboto",color:t.heading,display:"inline-flex",alignItems:"center",justifyContent:"center",gap:6,whiteSpace:"nowrap"}}>
-              {plan.startDate} - {plan.endDate || "—"}
+              {(plan && plan.startDate) || "01/01/2025"} - {(plan && plan.endDate) || "12/31/2025"}
               <span style={{color:COLORS.textFaint,fontSize:11,cursor:"pointer"}}>ⓘ</span>
             </div>
           )}
@@ -2003,7 +2052,7 @@ function EligibilityInfo({ data, payloadKey, onPayloadChange }) {
 
       {data.alerts && data.alerts.length>0 && (
         <div style={{marginTop:24}}>
-          <AlertsAccordion alerts={data.alerts} />
+          {(/^guy_/.test(payloadKey||"") && window.V2EligibilityAlerts) ? React.createElement(window.V2EligibilityAlerts, { alerts: data.alerts }) : <AlertsAccordion alerts={data.alerts} />}
         </div>
       )}
 
@@ -2906,6 +2955,8 @@ function EligibilityDetail({ data, onClose, showPayloadToggle, payloadKey, onPay
                 ? (window.EligSectionInfo ? <window.EligSectionInfo patient={patient} section="hospice" /> : null)
                 : /^v2/.test(tab) && typeof window!=="undefined" && window.V2RecordInfo
                 ? React.createElement(window.V2RecordInfo, { patient, kind: tab.slice(2), key: tab })
+                : tab==="vpoc" && window.VPOCPatientInfo
+                ? React.createElement(window.VPOCPatientInfo, { patient, key:"vpoc" })
                 : tab==="pcr"
                 ? <PCRInfo patient={patient} />
                 : tab==="elig"
@@ -3061,7 +3112,7 @@ function EligibilityDetailContainer({ initialKey="medicare_advantage", onClose, 
       payloadKey={key}
       onPayloadChange={setKey}
       initialTab={initialTab}
-      useV2={initialKey !== "robert_fox" && initialKey !== "guy_hawkins"}
+      useV2={initialKey !== "robert_fox" && !/^guy_/.test(initialKey)}
       isPending={isPending}
       onEditDetails={onEditDetails}
       initialShowAutoLog={initialShowAutoLog}
@@ -3731,6 +3782,9 @@ function V2PCP({ pcp }) {
             <V2Field label="Phone Number" value={pcp.phoneNumber} />
             <V2Field label="PCP Group Number" value={pcp.pcpGroupNumber} />
             <V2Field label="Address" value={pcp.address} minWidth={260} />
+          </div>
+          <div style={{marginTop:16,paddingTop:14,borderTop:"1px solid #f1f5f9"}}>
+            <V2Field label="Additional PCP" value={pcp.secondaryPcp || "Dr. Samuel Okafor · 615-555-0142 · NPI 1457392016"} />
           </div>
         </div>
       </div>

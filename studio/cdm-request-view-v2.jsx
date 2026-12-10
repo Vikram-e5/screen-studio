@@ -409,6 +409,7 @@ function CDMRequestView({ review }) {
   const [sortKey, setSortKey] = useCDM(null);
   const [sortDir, setSortDir] = useCDM("asc");
   const [reviewedSet, setReviewedSet] = useCDM({});
+  const [idsF, setIdsF] = useCDM(()=>(()=>{const p=window.__v2PendingIds;if(p&&p.kind==="cdm"){window.__v2PendingIds=null;return p;}return null;})());
   const [docsRow, setDocsRow] = useCDM(null);
   const toggleReviewed = id => setReviewedSet(s=>s[id]?s:({...s,[id]:true}));
   const handleSort = k => { if(sortKey===k) setSortDir(d=>d==="asc"?"desc":"asc"); else { setSortKey(k); setSortDir("asc"); } };
@@ -416,6 +417,7 @@ function CDMRequestView({ review }) {
   const needsReview = (r) => r.at === "warning" && !reviewedSet[r.id];
 
   let rows = CDM_ROWS;
+  if(idsF) rows=rows.filter(r=>idsF.ids.includes((r.id||(r.mrn+"|"+r.name+"|"+(r.auditDate||r.trigger||"")))));
   if(modeFilter==="manual")    rows=rows.filter(r=>r.at==="none"||!r.at);
   if(modeFilter==="automated") rows=rows.filter(r=>r.at&&r.at!=="none");
   if(statusFilter==="alerts")  rows=rows.filter(r=>r.at==="warning");
@@ -424,7 +426,7 @@ function CDMRequestView({ review }) {
   if(atFilter==="warning")    rows=rows.filter(r=>r.at==="warning");
   if(atFilter==="inprogress") rows=rows.filter(r=>r.at==="hourglass");
   if(search.trim()){ const q=search.toLowerCase(); rows=rows.filter(r=>r.name.toLowerCase().includes(q)||r.mrn.toLowerCase().includes(q)||r.episodeId.toLowerCase().includes(q)); }
-  if(review) rows=rows.filter(r=>needsReview(r));
+  if(review) rows=rows.filter(r=>idsF ? !reviewedSet[r.id] : needsReview(r));
   window.useBRScope("cdm", rows, reviewedSet, setReviewedSet);
 
   const counts = cdmCountsFor(CDM_ROWS);
@@ -432,6 +434,7 @@ function CDMRequestView({ review }) {
   return (
     <div style={{background:"#fff",minHeight:"100%",display:"flex",flexDirection:"column"}}>
       <CDMFilterBar search={search} onSearch={v=>{setSearch(v);}} reviewActive={review} />
+      {idsF && <div style={{display:"flex",alignItems:"center",gap:12,padding:"10px 24px 0"}}><span style={{display:"inline-flex",alignItems:"center",gap:10,background:"#f4f6f9",border:"1px solid #d8dee6",borderRadius:6,padding:"6px 10px",font:"400 12px/16px Roboto",color:"#334155"}}>{idsF.atLabel?"AT Status: "+idsF.atLabel+"  ·  ":""}{idsF.label} ({String(rows.length).padStart(2,"0")}){review?"  ·  Reviewed : Not Reviewed":""}<button type="button" title="Remove filter" onClick={()=>setIdsF(null)} style={{border:"none",background:"transparent",color:"#64748b",cursor:"pointer",padding:0,font:"500 14px/14px Roboto"}}>×</button></span><button type="button" onClick={()=>setIdsF(null)} style={{background:"transparent",border:"none",cursor:"pointer",color:"#2563eb",font:"500 12px/16px Roboto"}}>Clear All</button></div>}
       <div style={{padding:"18px 24px 14px",display:"flex",alignItems:"flex-start",gap:24,borderBottom:"1px solid #e2e8f0"}}>
         <CDMTitleCluster modeFilter={modeFilter} onModeFilter={v=>{setModeFilter(v);}} />
         <div style={{marginLeft:"auto",display:"flex",flexDirection:"column",alignItems:"flex-end",gap:8}}>

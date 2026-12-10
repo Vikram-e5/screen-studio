@@ -126,8 +126,10 @@ function DocExtractionView({ review }) {
   const [reviewed, setReviewed] = useDX({});
   const ARVFilterBarChips = window.ARVFilterBarChips, ARVATIcon = window.ARVATIcon;
   const docIcon = (on) => <img src={(window.__resources&&window.__resources.attachmentType)||"icons/attachment-type.svg"} width="18" height="18" alt="" style={{display:"block",opacity:on?1:0.35,cursor:on?"pointer":"default"}} />;
+  const [idsF, setIdsF] = useDX(()=>(()=>{const p=window.__v2PendingIds;if(p&&p.kind==="docext"){window.__v2PendingIds=null;return p;}return null;})());
   let rows = s.rows;
-  if (review) rows = rows.filter(r=>r.at==="warning" && !reviewed[r.id]);
+  if (idsF) rows = rows.filter(r=>idsF.ids.includes((r.id||(r.mrn+"|"+r.name+"|"+(r.auditDate||r.trigger||"")))));
+  if (review) rows = rows.filter(r=>(idsF || r.at==="warning") && !reviewed[r.id]);
   window.useBRScope("dx", rows, reviewed, setReviewed);
   const cell = (k,r)=>{
     if (k==="name") return <a href="#" onClick={e=>{ e.preventDefault(); window.__v2OpenDetail&&window.__v2OpenDetail("docext",r); }} style={{color:"#2563eb",font:"500 13px/16px Roboto",textDecoration:"none",overflow:"hidden",textOverflow:"ellipsis"}}>{r.name}</a>;
@@ -143,7 +145,7 @@ function DocExtractionView({ review }) {
   };
   return (
     <div style={{background:"#fff",minHeight:"100%"}}>
-      {ARVFilterBarChips && <ARVFilterBarChips dateLabel="Extraction Date : 04/01/25 – 04/30/25" searchValue={s.searchQ} onSearch={s.setSearchQ} filterFields={DX_MAIN_FILTERS} filterRows={DX_ROWS} fieldFilters={s.fieldFilters} onFieldFilters={s.setFieldFilters} onClearFilters={s.fieldFilters.length?()=>s.setFieldFilters([]):null} />}
+      {ARVFilterBarChips && <ARVFilterBarChips dateLabel="Extraction Date : 04/01/25 – 04/30/25" searchValue={s.searchQ} onSearch={s.setSearchQ} filterFields={DX_MAIN_FILTERS} filterRows={DX_ROWS} fieldFilters={s.fieldFilters} onFieldFilters={s.setFieldFilters} onClearFilters={(s.fieldFilters.length||idsF)?()=>{ s.setFieldFilters([]); setIdsF(null); }:null} chips={idsF?window.v2IdsChips(idsF,setIdsF,rows.length,review):[]} />}
       <div style={{padding:"20px 32px 0"}}>
         <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:24,flexWrap:"wrap",marginBottom:12}}>
           <div>
