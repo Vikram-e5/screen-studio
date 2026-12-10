@@ -1526,3 +1526,134 @@ function RCDRequestView({ review, reviewUnreviewedOnly, onExitReview, focusId, n
 }
 
 if (typeof window !== "undefined") Object.assign(window, { RCD_PCR_STAGE_LIST, rcdAtLabel, RCDATIcon, RCDRequestView, RCDInterventionGlyph, rcdInterventions, rcdChildRows, RCDIntTable, RCD_DONE_COLS, RCDInProgressDrawer, RCDPill });
+
+const RCD_DEFAULT_LAYOUT = { frozen:2, frozenR:1, order: RCD_COLS.map(c=>c.key), hidden: RCD_COLS.filter(c=>c.extra && c.key!=="atAssigned" && c.key!=="wqId").reduce((m,c)=>(m[c.key]=true,m),{}) };
+// Column settings — right slider: show / hide and drag to reorder.
+const RCD_REVIEW_DEFAULT_LAYOUT = { frozen:2, frozenR:1, order: RCD_COLS.map(c=>c.key), hidden: {} };
+const rcdNorm = (L, cols=RCD_COLS) => ({ order: L.order.concat(cols.map(c=>c.key).filter(k=>L.order.indexOf(k)<0)), hidden:{...L.hidden}, frozen: L.frozen==null?2:L.frozen, frozenR: L.frozenR==null?1:L.frozenR });
+const RCD_SUBMAP = { Dashboard:[], Intake:["E-referral","Eligibility Pre-Verification","Patient intake","Automation Log"], Eligibility:["Eligibility Batch View","Eligibility Request View","Alert Adjudication","Automation Log"], Authorization:["Patient Auth Summary View","Auth Request View","Automation Log"], Scheduling:["Scheduling Request View","Schedule Changes","Automation Log"], Assessments:["Assessment Request View","Automation Log"], Notifications:["Notifications View","Automation Log"], PCR:["PCR View","Automation Log"], Claims:["Claim Status View","Claim Batch View","Automation Log"], Remits:["Denial Management","Cash Posting","Automation Log"], "Doc Extraction":["Doc Extraction View","Automation Log"], "F2F Audit":["Request View"], "Pre-Bill Audit":["Request View","Automation Log"], "VPOC Audit":["Verbal POC Audit","Automation Log"] };
+const RCD_INNER = { "Eligibility|Eligibility Request View":["Eligibility Verification","HO Intake","Batch Eligibility Requests"], "Eligibility|Automation Log":["Batch View","Eligibility Verification","HO Intake","Alert Adjudication"] };
+const rcdInner = (menu, sub) => RCD_INNER[menu+"|"+sub] || null;
+function rcdSubs(menu, homeMenu, homeSub){ const l=(RCD_SUBMAP[menu]||[]).slice(); if(menu===homeMenu && l.indexOf(homeSub)<0) l.unshift(homeSub); return l.length?l:["—"]; }
+function rcdCatalog(menu, sub, inner){
+  const g = (fn)=>{ try { return fn(); } catch(e){ return null; } };
+  const SC = ()=>window.ERV_SECTION_COLS||{};
+  const INN = {
+    "Eligibility|Eligibility Request View|Eligibility Verification":()=>window.HCHB_ERV_COLS||ERV_COLS, "Eligibility|Eligibility Request View|HO Intake":()=>SC().hospice, "Eligibility|Eligibility Request View|Batch Eligibility Requests":()=>SC().batch,
+    "Eligibility|Automation Log|Batch View":()=>EBV_COLS, "Eligibility|Automation Log|Eligibility Verification":()=>ERV_AL_COLS, "Eligibility|Automation Log|HO Intake":()=>SC().hospice, "Eligibility|Automation Log|Alert Adjudication":()=>SC().alert,
+  };
+  if (inner) { const fi = INN[menu+"|"+sub+"|"+inner]; const ri = fi && g(fi); if (ri && ri.length) return ri.map((c,i)=>({ key:c.key||("c"+i), label:c.label||c.head||"" })).filter(c=>c.label); }
+  const T = {
+    "Intake|Patient intake":()=>IPT_COLS, "Intake|E-referral":()=>IER_COLS, "Intake|Automation Log":()=>IAL_COLS, "Intake|Eligibility Pre-Verification":()=>IPE_COLS,
+    "VPOC Audit|Verbal POC Audit":()=>VPE_COLS, "VPOC Audit|Automation Log":()=>VPL_COLS,
+    "Eligibility|Eligibility Request View":()=>(window.HCHB_ERV_COLS||ERV_COLS), "Eligibility|Eligibility Batch View":()=>EBV_COLS, "Eligibility|Alert Adjudication":()=>(window.ERV_SECTION_COLS||{}).alert, "Eligibility|Automation Log":()=>ERV_AL_COLS,
+    "Authorization|Auth Request View":()=>ARV_COLS, "Authorization|Patient Auth Summary View":()=>PAS_COLS, "Authorization|Automation Log":()=>ARV_AL_COLS,
+    "Scheduling|Scheduling Request View":()=>CDM_COLS,
+    "Assessments|Assessment Request View":()=>ASV_COLS, "Assessments|Edit Lock View":()=>ELK_COLS, "Assessments|Automation Log":()=>ASVL_COLS,
+    "Notifications|Notifications View":()=>NOT_COLS, "Notifications|Automation Log":()=>NOT_LOG_COLS,
+    "PCR|PCR View":()=>RCD_COLS, "PCR|Automation Log":()=>RCD_PCR_COLS,
+    "Claims|Claim Status View":()=>CS_COLS, "Claims|Claim Batch View":()=>CB_COLS, "Claims|Automation Log":()=>RCD_CLAIM_COLS,
+    "Remits|Denial Management":()=>RM_COLS, "Remits|Cash Posting":()=>(window.__demoVersion==="hchb"?CP_COLS_HCHB:CP_COLS_WS),
+    "Doc Extraction|Doc Extraction View":()=>DX_MAIN_COLS, "Doc Extraction|Automation Log":()=>DX_LOG_COLS,
+    "F2F Audit|Request View":()=>F2F_COLS, "Pre-Bill Audit|Request View":()=>PB_COLS, "Pre-Bill Audit|Automation Log":()=>PB_AL_COLS, "Audit|F2F Audit":()=>F2F_COLS, "Audit|Pre-Bill Audit":()=>PB_COLS, "Audit|Automation Log":()=>PB_AL_COLS
+  };
+  const f = T[menu+"|"+sub]; const raw = f && g(f);
+  if (!raw || !raw.length) return null;
+  return raw.map((c,i)=> Array.isArray(c) ? { key:String(c[0]), label:String(c[1]) } : (typeof c==="string" ? { key:"c"+i, label:c } : { key:c.key||c.k||("c"+i), label:c.label||c.head||c.key||"" })).filter(c=>c.label);
+}
+if (typeof window!=="undefined") { window.rcdCatalog = rcdCatalog; window.rcdInner = rcdInner; }
+function RCDColumnSettings({ layout, reviewLayout, initialTab, onApply, onClose, cols:COLS0=RCD_COLS, defaults, homeMenu="PCR", homeSub="PCR View", hideNav, initMenu, initSub }) {
+  const [tab, setTab] = useRCD(initialTab||"std");
+  const [menu, setMenu] = useRCD(initMenu||homeMenu);
+  const [sub, setSub] = useRCD(initSub||homeSub);
+  const [inner, setInner] = useRCD(null);
+  const innerList = rcdInner(menu, sub);
+  const innerSel = innerList ? (innerList.indexOf(inner)>-1 ? inner : innerList[0]) : null;
+  const isHome = !!hideNav || (menu===homeMenu && sub===homeSub && !innerList);
+  const curKey = isHome ? "_home" : menu+"|"+sub+(innerSel?"|"+innerSel:"");
+  const COLS = isHome ? COLS0 : rcdCatalog(menu, sub, innerSel);
+  const mkLayout = ()=>{ const s=(window.__colLayouts||{})[curKey]; if (isHome) return { std:rcdNorm(layout,COLS0), rev:rcdNorm(reviewLayout||layout,COLS0) }; const nat = curKey==="F2F Audit|Request View" && typeof F2F_DEFAULT_LAYOUT!=="undefined" ? { ...F2F_DEFAULT_LAYOUT, frozen:F2F_DEFAULT_LAYOUT.frozen==null?2:F2F_DEFAULT_LAYOUT.frozen, frozenR:Math.max(6,F2F_DEFAULT_LAYOUT.frozenR||0) } : curKey==="PCR|PCR View" ? RCD_DEFAULT_LAYOUT : null; const d=nat || { order:(COLS||[]).map(c=>c.key), hidden:{}, frozen:1, frozenR:0 }; return s ? { std:rcdNorm(s.std,COLS), rev:rcdNorm(s.rev,COLS) } : { std:rcdNorm(d,COLS), rev:rcdNorm(d,COLS) }; };
+  const [all, setAll] = useRCD({});
+  const store = all[curKey] || mkLayout();
+  const setStore = (fn)=>setAll(a=>({...a,[curKey]:fn(a[curKey]||mkLayout())}));
+  const order = store[tab].order, hidden = store[tab].hidden;
+  const setHidden = (fn)=>setStore(st=>({...st,[tab]:{...st[tab],hidden: typeof fn==="function"?fn(st[tab].hidden):fn}}));
+  const MENUS = ["Dashboard","Intake","Eligibility","Authorization","Scheduling","Assessments","Notifications","PCR","Claims","Remits","Doc Extraction","F2F Audit","Pre-Bill Audit"].concat(window.__demoVersion==="hchb"?["VPOC Audit"]:[]);
+  const SUBS = rcdSubs(menu, homeMenu, homeSub);
+  const editable = !!COLS && COLS.length>0;
+  const [drag, setDrag] = useRCD(null);
+  const [over, setOver] = useRCD(null);
+  useRCDE(()=>{ const h=(e)=>{ if(e.key==="Escape") onClose(); }; document.addEventListener("keydown",h); return ()=>document.removeEventListener("keydown",h); },[onClose]);
+  const byKey = COLS.reduce((m,c)=>(m[c.key]=c,m),{});
+  const frozenN = store[tab].frozen, frozenR = store[tab].frozenR, N = order.length, rStart = N - frozenR;
+  const zoneOf = (i)=> i<frozenN?"f":(i>=rStart?"r":"s");
+  const moveTo = (from, p, zone) => setStore(st=>{ const s=st[tab]; const n=s.order.length; const o=s.order.slice(); const [x]=o.splice(from,1); o.splice(p-(from<p?1:0),0,x); return {...st,[tab]:{...s,order:o,frozen:s.frozen-(from<s.frozen?1:0)+(zone==="f"?1:0),frozenR:s.frozenR-(from>=n-s.frozenR?1:0)+(zone==="r"?1:0)}}; });
+  const dropOn = (id)=>{ if(drag!=null){ if(id==="div") moveTo(drag,frozenN,"s"); else if(id==="fend") moveTo(drag,frozenN,"f"); else if(id==="send") moveTo(drag,rStart,"s"); else if(id==="rend") moveTo(drag,N,"r"); else { const i=+id.slice(1); moveTo(drag,i,zoneOf(i)); } } setDrag(null); setOver(null); };
+  const dz = (id)=>({ onDragOver:(e)=>{ e.preventDefault(); e.stopPropagation(); if(over!==id) setOver(id); }, onDrop:(e)=>{ e.preventDefault(); e.stopPropagation(); dropOn(id); } });
+  const pinBtn = (side, active, onClick) => <button type="button" title={(active?"Unfreeze":"Freeze")+(side==="l"?" left":" right")} onClick={onClick} style={{border:"none",background:active?"#dbeafe":"none",borderRadius:4,padding:4,cursor:"pointer",display:"inline-flex",alignItems:"center",gap:2}}><svg width="14" height="14" viewBox="0 0 14 14"><rect x={side==="l"?1:8} y="2" width="5" height="10" rx="1" fill={active?"#1677FF":"none"} stroke={active?"#1677FF":"#94a3b8"} strokeWidth="1.2"/><path d={side==="l"?"M8 4v6M8 7h5":"M6 4v6M6 7H1"} stroke={active?"#1677FF":"#cbd5e1"} strokeWidth="1.1" strokeLinecap="round"/></svg></button>;
+  const rowEl = (k,i) => { const c = byKey[k]; if(!c) return null; const on = c.locked || !hidden[k]; const z = zoneOf(i); const id="r"+i;
+    return (
+      <div key={k} draggable onDragStart={(e)=>{ setDrag(i); e.dataTransfer.effectAllowed="move"; try{ e.dataTransfer.setData("text/plain", k); }catch(_){} }}
+        {...dz(id)} onDragEnd={()=>{ setDrag(null); setOver(null); }}
+        style={{display:"flex",alignItems:"center",gap:10,height:40,padding:"0 10px",borderRadius:4,cursor:"grab",background:drag===i?"#e2e8f0":"transparent",borderTop:over===id&&drag!=null?"2px solid #1677FF":"2px solid transparent",opacity:drag===i?0.5:1}}>
+        <svg width="10" height="14" viewBox="0 0 10 14" style={{flex:"none"}}>{[2,7,12].map(y=>[2,8].map(x=><circle key={x+"-"+y} cx={x} cy={y} r="1.3" fill="#94a3b8"/>))}</svg>
+        <RCDCheck on={on} accent="#1677FF" disabled={c.locked} disabledTitle="Always shown" title={on?"Hide column":"Show column"} onClick={()=>setHidden(h=>{ const n={...h}; if(n[k]) delete n[k]; else n[k]=true; return n; })} />
+        <span style={{font:"400 13px/18px Roboto",color:on?"#1f2937":"#94a3b8",flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{c.label}</span>
+        {pinBtn("l", z==="f", ()=>z==="f"?moveTo(i,frozenN,"s"):moveTo(i,frozenN,"f"))}
+        {pinBtn("r", z==="r", ()=>z==="r"?moveTo(i,rStart,"s"):moveTo(i,N,"r"))}
+      </div>); };
+  const zoneLbl = (t, sub, color) => <div style={{display:"flex",alignItems:"center",gap:8,font:"500 11px/14px Roboto",letterSpacing:".05em",textTransform:"uppercase",color}}>{t}<span style={{font:"400 11px/14px Roboto",letterSpacing:0,textTransform:"none",color:"#94a3b8"}}>{sub}</span></div>;
+  const btn = (primary) => ({height:32,padding:"0 16px",borderRadius:4,font:"500 13px/18px Roboto",cursor:"pointer",border:primary?"1px solid #1677FF":"1px solid #d8dee6",background:primary?"#1677FF":"#fff",color:primary?"#fff":"#334155"});
+  return ReactDOM.createPortal(
+    <React.Fragment>
+      <div onClick={onClose} style={{position:"fixed",inset:0,zIndex:900,background:"rgba(0,0,0,0.18)"}}></div>
+      <div style={{position:"fixed",top:0,right:0,bottom:0,width:480,maxWidth:"94vw",background:"#fff",zIndex:901,display:"flex",flexDirection:"column",boxShadow:"-4px 0 24px rgba(0,0,0,0.13)",animation:"docsSlide .22s cubic-bezier(0.32,0.72,0,1)"}}>
+        <style>{`@keyframes docsSlide { from { transform: translateX(100%); } to { transform: translateX(0); } }`}</style>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"22px 24px 16px"}}>
+          <span style={{font:"600 18px/24px Roboto",color:"#0f172a"}}>Manage Columns</span>
+          <button type="button" onClick={onClose} title="Close" style={{border:"none",background:"transparent",cursor:"pointer",padding:4,color:"#64748b",font:"400 18px/18px Roboto"}}>✕</button>
+        </div>
+        {!hideNav && <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"0 16px",padding:"0 24px 16px",borderBottom:"1px solid #e5e7eb"}}>
+          {[["Menu",menu,MENUS,(v)=>{ setMenu(v); setSub(rcdSubs(v,homeMenu,homeSub)[0]); setInner(null); }],["Sub Tab",sub,SUBS,(v)=>{ setSub(v); setInner(null); }],...(innerList?[["Inner Tab",innerSel,innerList,setInner]]:[])].map(([l,v,opts,fn])=>(
+            <div key={l}>
+              <div style={{font:"400 11px/14px Roboto",color:"#94a3b8",marginBottom:4}}>{l}</div>
+              <select value={v} onChange={e=>fn(e.target.value)} style={{width:"100%",height:34,border:"1px solid #cbd5e1",borderRadius:4,padding:"0 32px 0 10px",font:"500 13px/18px Roboto",color:"#0f172a",outline:"none",cursor:"pointer",appearance:"none",WebkitAppearance:"none",backgroundColor:"#fff",backgroundImage:"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23334155' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")",backgroundRepeat:"no-repeat",backgroundPosition:"right 12px center"}}>
+                {opts.map(o=><option key={o} value={o}>{o}</option>)}
+              </select>
+            </div>
+          ))}
+        </div>}
+        <div style={{display:"flex",alignItems:"center",padding:"0 24px",borderBottom:"1px solid #e5e7eb",gap:0}}>
+          {[["std","Review Mode Off"],["rev","Review Mode On"]].map(([t,l])=>(
+            <button key={t} type="button" onClick={()=>setTab(t)} style={{border:"none",background:"transparent",padding:"12px 0",marginRight:20,cursor:"pointer",font:"500 13px/16px Roboto",color:tab===t?"#2563eb":"#475569",borderBottom:tab===t?"2px solid #2563eb":"2px solid transparent"}}>{l}</button>
+          ))}
+        </div>
+        {!editable && <div style={{flex:1,padding:"28px 24px",font:"400 13px/18px Roboto",color:"#64748b"}}>{menu} › {sub} has no column grid to configure.</div>}
+        {editable && <div style={{flex:1,minHeight:0,overflowY:"auto",position:"relative",display:"flex",flexDirection:"column"}}>
+          <div style={{position:"sticky",top:0,zIndex:2,background:"#f7faff",borderBottom:"1px solid #cfe0f7",boxShadow:"0 4px 8px -6px rgba(15,23,42,0.10)",padding:"10px 24px 4px"}}>
+            {zoneLbl("Frozen left","Pinned to the left edge","#5b86c4")}
+            <div style={{marginTop:4}}>{order.slice(0,frozenN).map((k,i)=>rowEl(k,i))}</div>
+            <div {...dz("fend")} style={{height:frozenN?(drag!=null?18:0):44,display:"flex",alignItems:"center",justifyContent:"center",margin:frozenN&&drag==null?0:"2px 0",border:over==="fend"?"1.5px dashed #1677FF":(frozenN?"1.5px dashed transparent":"1.5px dashed #93c5fd"),borderRadius:4,font:"400 12px/16px Roboto",color:"#64748b",background:over==="fend"?"#dbeafe":"transparent"}}>{frozenN===0 || drag!=null ? "Drop here to freeze left" : ""}</div>
+          </div>
+          <div {...dz("div")} style={{padding:"10px 24px 2px",borderTop:over==="div"&&drag!=null?"2px solid #1677FF":"2px solid transparent"}}>{zoneLbl("Scrolling","Drag into a frozen zone to pin","#64748b")}</div>
+          <div style={{padding:"0 24px 12px",flex:1}}>
+            {order.slice(frozenN,rStart).map((k,j)=>rowEl(k,frozenN+j))}
+            <div {...dz("send")} style={{height:28,borderTop:over==="send"&&drag!=null?"2px solid #1677FF":"2px solid transparent"}}></div>
+          </div>
+          <div style={{position:"sticky",bottom:0,zIndex:2,background:"#f7faff",borderTop:"1px solid #cfe0f7",boxShadow:"0 -4px 8px -6px rgba(15,23,42,0.10)",padding:"4px 24px 10px"}}>
+            {zoneLbl("Frozen right","Pinned to the right edge","#5b86c4")}
+            <div style={{marginTop:4}}>{order.slice(rStart).map((k,j)=>rowEl(k,rStart+j))}</div>
+            <div {...dz("rend")} style={{height:frozenR?(drag!=null?18:0):44,display:"flex",alignItems:"center",justifyContent:"center",margin:frozenR&&drag==null?0:"2px 0",border:over==="rend"?"1.5px dashed #1677FF":(frozenR?"1.5px dashed transparent":"1.5px dashed #93c5fd"),borderRadius:4,font:"400 12px/16px Roboto",color:"#64748b",background:over==="rend"?"#dbeafe":"transparent"}}>{frozenR===0 || drag!=null ? "Drop here to freeze right" : ""}</div>
+          </div>
+        </div>}
+        <div style={{display:"flex",alignItems:"center",gap:8,padding:"14px 24px",borderTop:"1px solid #e5e7eb"}}>
+          <button type="button" onClick={()=>{ const d = !isHome ? { order:COLS.map(c=>c.key), hidden:{}, frozen:1, frozenR:0 } : (defaults || (tab==="rev" ? RCD_REVIEW_DEFAULT_LAYOUT : RCD_DEFAULT_LAYOUT)); setStore(st=>({...st,[tab]:rcdNorm(d,COLS)})); }} style={{...btn(false),border:"none",padding:"0 4px",color:"#1677FF"}}>Reset to Default</button>
+          <span style={{flex:1}}></span>
+          <button type="button" onClick={onClose} style={btn(false)}>Cancel</button>
+          <button type="button" disabled={!editable} onClick={()=>{ const mk=(x)=>{ const h={...x.hidden}; COLS0.forEach(c=>{ if(c.locked) delete h[c.key]; }); return { order:x.order, hidden:h, frozen:x.frozen, frozenR:x.frozenR }; }; const ext=Object.assign({}, window.__colLayouts||{}); Object.keys(all).forEach(k=>{ if(k!=="_home"){ const m=(x)=>{ const h={...x.hidden}; return {order:x.order,hidden:h,frozen:x.frozen,frozenR:x.frozenR}; }; ext[k]={std:m(all[k].std),rev:m(all[k].rev)}; } }); window.__colLayouts=ext; try{ localStorage.setItem("__colLayouts",JSON.stringify(ext)); }catch(_){} document.dispatchEvent(new Event("colLayoutsChange")); const hk=all._home||(isHome?store:null); if(hk) onApply({ std:mk(hk.std), rev:mk(hk.rev) }); else onClose(); }} style={btn(true)}>Apply</button>
+        </div>
+      </div>
+    </React.Fragment>, document.body);
+}
+
+if (typeof window !== "undefined") { window.RCDColumnSettings = RCDColumnSettings; window.rcdCatalog = rcdCatalog; try{ window.__colLayouts = JSON.parse(localStorage.getItem("__colLayouts")||"{}"); }catch(_){ window.__colLayouts = {}; } window.RCD_DEFAULT_LAYOUT = RCD_DEFAULT_LAYOUT; window.RCD_REVIEW_DEFAULT_LAYOUT = RCD_REVIEW_DEFAULT_LAYOUT; }

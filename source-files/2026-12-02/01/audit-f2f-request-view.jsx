@@ -5,6 +5,17 @@
 const { useState: useF } = React;
 
 // Columns/data from Figma frame "Slide 16:9 - 6" (Face To Face Encounter Audit View).
+window.__f2fColLayouts = null;
+const F2F_SEC = { timely:"Timely Encounter", eligible:"Eligible Practitioners", primary:"Primary HH Reason", homebound:"HomeBound", skilled:"Skilled Services Need", docs:"Documentation & Signature" };
+const F2F_PARAMS = [
+  ["timely","visitDate","F2F Visit Date","Visit Date"],["timely","w9030","Performed within 90/30 Day Timeframe","90/30 Day"],
+  ["eligible","by","F2F Performed By","Performed By"],["eligible","ptype","Provider Type","Provider Type"],
+  ["primary","dx","Primary Reason for Home Health","Primary Reason"],["primary","focus","F2F Supports Primary Focus of Care","Focus of Care"],["primary","related","Visit Related to Primary Reason","Related Visit"],
+  ["homebound","hb","Homebound Reason","Homebound Reason"],
+  ["skilled","sn","Skilled Services Ordered \u2014 SN","SN Ordered"],["skilled","pt","Skilled Services Ordered \u2014 PT","PT Ordered"],
+  ["docs","pocattest","Verify F2F attestation statement on Plan Of Care","POC Attestation"],["docs","pocalign","Plan of Care Certification Date Alignment","POC Date Align"],["docs","certdate","Certification Date Check","Cert Date"],["docs","attest","Attestation Statement Check","Attest Stmt"],["docs","signed","Certification Statement Signed and Dated","Signed & Dated"],["docs","match","F2F Encounter Matches Certifying Physician","Matches MD"],
+].map((p,i)=>({ k:"p"+String(i+1).padStart(2,"0"), sec:p[0], id:p[1], label:p[2], short:p[3] }));
+const F2F_PARAM_FAIL = { timely:["w9030"], eligible:["ptype"], primary:["related"], homebound:["hb"], skilled:["pt"], docs:["pocattest","signed"] };
 const F2F_COLS = [
   { key:"name", label:"Name", grid:"minmax(120px,1.3fr)" },
   { key:"mrn", label:"MRN", grid:"minmax(118px,1.2fr)" },
@@ -17,16 +28,20 @@ const F2F_COLS = [
   { key:"due", label:"F2F Encounter Due Date", grid:"minmax(96px,.9fr)", align:"center", info:true },
   { key:"remain", label:"Days Remaining", grid:"minmax(100px,.95fr)", align:"center", info:true },
   { key:"ehr", label:"EHR Sync", grid:"58px", align:"center" },
+  ...F2F_PARAMS.map(p=>({ key:p.k, label:p.short, grid:"84px", align:"center", group:F2F_SEC[p.sec], full:p.label })),
   { key:"at", label:"AT Status", grid:"62px", align:"center" },
   { key:"auditor", label:"Auditor", grid:"minmax(84px,.85fr)", align:"center" },
   { key:"req", label:"F2F Requirements Met?", grid:"150px", align:"center" },
+  { key:"fu", label:"Follow-up", grid:"140px", align:"center" },
   { key:"details", label:"View Details", grid:"72px", align:"center" },
   { key:"reviewed", label:"Reviewed?", grid:"70px", align:"center" },
-  { key:"approved", label:"Approved?", grid:"74px", align:"center" },
+  { key:"rerun", label:"Rerun", grid:"96px", align:"center" },
+  { key:"ehrUpd", label:"EHR Update", grid:"84px", align:"center", info:true },
 ];
 const F2F_GRID = F2F_COLS.map(c=>c.grid).join(" ");
 
 const f2fRows = [
+  { name:"Margaret Harper", mrn:"40831927554", branch:"THA", refSrc:"Facility", soc:"08/18/26", trigger:"485", auditDate:"08/12/25", encounter:"08/05/26", due:"09/04/26", remain:"Closed", remainKind:"closed", ehr:true, at:"complete", auditor:"E5 Agent", req:"Met", harper:true },
   { name:"Marvin Mckinney", mrn:"B6100062245601", branch:"Bcode", refSrc:"Institution", soc:"07/08/25", trigger:"485", auditDate:"08/11/25", encounter:"07/15/25", due:"08/07/25", remain:"Closed", remainKind:"closed", ehr:true, at:"complete", auditor:"E5 Agent", req:"Met" },
   { name:"Rachel Martin", mrn:"B6789012345685", branch:"Bcode", refSrc:"Institution", soc:"06/26/25", trigger:"Pre-Bill", auditDate:"08/11/25", encounter:"07/11/25", due:"07/26/25", remain:"15 days left", remainKind:"warn", ehr:true, at:"incomplete", auditor:"E5 Agent", req:"Not Met" },
   { name:"John Doe", mrn:"B6100054445634", branch:"Bcode", refSrc:"Institution", soc:"08/08/25", trigger:"Pre-Bill", auditDate:"08/10/25", encounter:"07/10/25", due:"09/07/25", remain:"Closed", remainKind:"closed", ehr:true, at:"complete", auditor:"E5 Agent", req:"Met" },
@@ -41,11 +56,18 @@ const f2fRows = [
   { name:"Dolores Kemp", mrn:"B6100062245733", branch:"Bcode", refSrc:"Institution", soc:"08/04/25", trigger:"485", auditDate:"", encounter:"", due:"", remain:"", remainKind:"none", ehr:null, at:"inprogress", auditor:"E5 Agent", req:"485 Delayed" },
   { name:"Franklin Ames", mrn:"B6789012345902", branch:"Bcode", refSrc:"Community", soc:"08/06/25", trigger:"485", auditDate:"", encounter:"", due:"", remain:"", remainKind:"none", ehr:null, at:"incomplete", auditor:"E5 Agent", req:"485 Delayed" },
 ];
-const F2F_REMAIN_BUCKETS = [["1–3 days",1,3],["4–6 days",4,6],["7–10 days",7,10],["11–15 days",11,15],["16–20 days",16,20],["21–30 days",21,30],["31–40 days",31,40],["More than 40 days",41,1e9]];
-const F2F_REMAIN_OPTS = F2F_REMAIN_BUCKETS.map(b=>b[0]).concat(["Past Due","Closed"]);
-f2fRows.forEach(r=>{ const m = /(\d+)\s*day/i.exec(r.remain||""); const n = m ? +m[1] : null; const b = n==null ? null : F2F_REMAIN_BUCKETS.find(x=>n>=x[1]&&n<=x[2]); r.remainBucket = b ? b[0] : (/^past due$/i.test((r.remain||"").trim()) ? "Past Due" : /^closed$/i.test((r.remain||"").trim()) ? "Closed" : ""); });
 function f2fBizOf(r) { return r.req==="485 Delayed" ? "delayed" : r.req==="Met" ? "met" : r.req==="Not Met" ? "unmet" : "exception"; }
+function f2fParamStatus(r) {
+  const biz = f2fBizOf(r);
+  if (biz==="delayed" || biz==="exception") return null;
+  const fails = biz==="unmet" ? f2fFailKeys(r) : [];
+  return F2F_PARAMS.map(p=> fails.indexOf(p.sec)>=0 && (F2F_PARAM_FAIL[p.sec]||[]).indexOf(p.id)>=0 ? "unmet" : "met");
+}
 function f2fKey(r) { return r.mrn+"|"+r.name+"|"+r.auditDate; }
+const F2F_OVS = (()=>{ try { return JSON.parse(localStorage.getItem("__f2fOverrides")||"{}"); } catch(e){ return {}; } })(); const F2F_OVL = new Set();
+function f2fSetOv(r, v) { F2F_OVS[f2fKey(r)] = v; try { localStorage.setItem("__f2fOverrides", JSON.stringify(F2F_OVS)); } catch(e){} F2F_OVL.forEach(f=>f()); }
+function useF2FOv() { const [,s] = useF(0); React.useEffect(()=>{ const f=()=>s(x=>x+1); F2F_OVL.add(f); return ()=>{ F2F_OVL.delete(f); }; },[]); }
+function f2fEff(r) { const o = r && F2F_OVS[f2fKey(r)]; return o && r.req!=="485 Delayed" ? { ...r, req:o, source:"override" } : r; }
 
 function F2FFilterChip({ label, onRemove }) {
   return (
@@ -117,6 +139,156 @@ const F2F_STATUS = [
   { id:"delayed",   label:"485 Delayed",          color:"#E9572A", divider:true },
 ];
 
+// ── Notes & Follow-up store (shared by grid triggers and slider; persisted per row) ──
+const FU_ME = { id:"jm", name:"Jordan M.", ini:"JM" };
+const FU_PEOPLE = ["Jordan M.","E5 Agent","Fiona Gallagher","Ethan Hunt"];
+const fuListeners = new Set();
+const fuDay = (d)=>{ const x=new Date(); x.setDate(x.getDate()+d); return x.toISOString().slice(0,10); };
+const fuLoad = ()=>{ try { const s=JSON.parse(localStorage.getItem("__f2fNotesFU")||"null"); if (s) return s; } catch(e){}
+  const mk=(r,n,fu)=>({ rowId:f2fKey(r), notes:n, followups:fu });
+  const rs=f2fRows; const t=Date.now();
+  const o={};
+  [ mk(f2fRows.find(r=>r.name==="Rachel Martin"),[{id:"n1",text:"Encounter note not signed by physician. Requested signature via fax.",author:"Ethan Hunt",at:t-26*3600e3},{id:"n2",text:"Agency confirmed F2F visit on 07/11; awaiting documentation.",author:FU_ME.name,at:t-3*3600e3}],[{id:"f1",text:"Call physician office for signed F2F",due:fuDay(-2),assignee:"Ethan Hunt",priority:"High",done:false},{id:"f2",text:"Re-run audit after upload",due:fuDay(3),assignee:FU_ME.name,priority:"Medium",done:true}]),
+    mk(f2fRows.find(r=>r.name==="William Peel"),[{id:"n3",text:"1 day left — escalated to branch manager.",author:"E5 Agent",at:t-5*3600e3}],[{id:"f3",text:"Confirm encounter date with clinician",due:fuDay(0),assignee:"E5 Agent",priority:"High",done:false}]),
+    mk(f2fRows.find(r=>r.name==="Joseph Dyan"),[],[{id:"f4",text:"Obtain F2F attestation",due:fuDay(-9),assignee:"Fiona Gallagher",priority:"Medium",done:true}]) ].forEach(x=>{ o[x.rowId]=x; });
+  return o; };
+let fuData = fuLoad();
+const fuSave = ()=>{ try { localStorage.setItem("__f2fNotesFU", JSON.stringify(fuData)); } catch(e){} fuListeners.forEach(l=>l()); };
+const fuGet = (k)=>fuData[k] || { rowId:k, notes:[], followups:[] };
+const fuUpdate = (k, fn)=>{ fuData = { ...fuData, [k]: fn(fuGet(k)) }; fuSave(); };
+function useFU() { const [,s]=useF(0); React.useEffect(()=>{ const l=()=>s(v=>v+1); fuListeners.add(l); return ()=>fuListeners.delete(l); },[]); }
+const fuStatus = (d)=>{ const o=d.followups.filter(x=>!x.done); if(!d.followups.length) return null; const td=fuDay(0); if(o.some(x=>x.due && x.due<td)) return "Overdue"; if(o.some(x=>x.due===td)) return "Due today"; return o.length?"Open":"Done"; };
+const FU_CHIP = { "Overdue":["#CF1322","#FFF4F4","#f5c2c2"], "Due today":["#a37a06","#FFF8E6","#f1d58a"], "Open":["#2563eb","#eff6ff","#bfdbfe"], "Done":["#3E9F4A","#EFFCEF","#c3e6c6"] };
+const fuRel = (t)=>{ const m=Math.round((Date.now()-t)/60000); if(m<1) return "just now"; if(m<60) return m+"m ago"; const h=Math.round(m/60); if(h<24) return h+"h ago"; const d=Math.round(h/24); return d+"d ago"; };
+const fuFmt = (d)=>{ if(!d) return "No date"; const [y,m,dd]=d.split("-"); return m+"/"+dd+"/"+y.slice(2); };
+const f2fFuMatch = (r,vals)=>{ const st=r.fuStatus||f2fFuStatus(r); const due=f2fFuDue(r); return vals.some(v=>{ if(!String(v).startsWith("Custom: ")) return v===st; if(!due) return false; const [a,b]=v.slice(8).split(" – "); const A=window.fuParse(a), B=window.fuParse(b), D=window.fuParse(fuFmt(due)); return D>=A && D<=B; }); };
+const f2fFuStatus = (r)=>{ const d=f2fFuDue(r); if(!d) return "No Follow-up"; const t=fuDay(0); if(d<t) return "Overdue"; if(d===t) return "Due Today"; return d<=fuDay(7)?"Next 7 Days":"Later"; };
+const f2fFuDue = (r)=>{ const o=fuGet(f2fKey(r)).followups.filter(x=>x.due && !x.done).map(x=>x.due).sort()[0]; return o||""; };
+function F2FFollowCell({ r, active, onOpen }) {
+  const d = fuGet(f2fKey(r)); const open = d.followups.filter(x=>x.due && !x.done).map(x=>x.due).sort(); const all = d.followups.filter(x=>x.due).map(x=>x.due).sort();
+  const _td = new Date(fuDay(0)).getTime(); const _dist = x=>x.due ? Math.abs(new Date(x.due).getTime()-_td) : 1e15;
+  const latest = d.followups.filter(x=>!x.done).sort((p,q)=>(_dist(p)-_dist(q)) || ((p.due||"")<(q.due||"")?-1:1) || ((q.at||0)-(p.at||0)))[0]; const date = latest ? (latest.due||null) : null; const over = latest && !latest.done && latest.due && latest.due < fuDay(0);
+  const n = d.notes.length + d.followups.length;
+  const last = [...d.notes.map(x=>({n:x.author,at:x.at||0})), ...d.followups.map(x=>({n:x.by||x.assignee,at:x.at||0}))].filter(x=>x.n).sort((p,q)=>q.at-p.at)[0];
+  const who = latest ? (latest.by||latest.assignee||FU_ME.name) : FU_ME.name; const ini = who.split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase();
+  if (!latest) return <button type="button" data-fu-trigger="1" aria-haspopup="dialog" aria-label={"Add follow-up for "+r.name} onClick={(e)=>{ e.stopPropagation(); window.__fuAdd=true; onOpen(r, e.currentTarget); }} style={{border:"none",background:"none",cursor:"pointer",font:"500 12px/16px Roboto",color:"#94a3b8",padding:"6px 10px"}}>Add follow-up</button>;
+  const [y,m,dd] = (date||fuDay(0)).split("-");
+  return (
+    <button type="button" data-fu-trigger="1" aria-haspopup="dialog" aria-label={"Notes and follow-up for "+r.name} title={d.followups.length+" follow-up"+(d.followups.length===1?"":"s")} onClick={(e)=>{ e.stopPropagation(); window.__fuAdd=false; onOpen(r, e.currentTarget); }}
+      style={{display:"inline-flex",alignItems:"center",gap:8,height:28,padding:"0 10px",border:"1px solid "+(active?"#2563eb":"#bfdbfe"),borderRadius:4,background:"#eff6ff",cursor:"pointer",font:"500 12px/16px Roboto",color:over?"#CF1322":"#a37a06",whiteSpace:"nowrap"}}>
+      <span title={"Last edited by "+who} style={{width:20,height:20,borderRadius:"50%",background:who===FU_ME.name?"#C6A78F":"#94a3b8",color:"#fff",display:"inline-flex",alignItems:"center",justifyContent:"center",font:"500 10px/1 Roboto",flexShrink:0}}>{ini}</span>
+      {date ? m+"/"+dd+"/"+y.slice(2) : "No date"}
+    </button>
+  );
+}
+const FU_REASONS = ["Add practitioner in EHR","Obtain signature","Correct data in EHR","Obtain or replace document","Other"];
+const FU_RULES = ["Encounter within 30 days of SOC","Encounter within 90 days prior to SOC","Performed by allowed practitioner","Physician signed & dated","Clinical findings support homebound"];
+const fuIso = (d)=>{ if(!d) return ""; return d; };
+const fuDt = (t)=>{ const x=new Date(t); const p=n=>String(n).padStart(2,"0"); return p(x.getMonth()+1)+"/"+p(x.getDate())+"/"+String(x.getFullYear()).slice(2)+" "+p(x.getHours()%12||12)+":"+p(x.getMinutes())+" "+(x.getHours()<12?"AM":"PM"); };
+const FU_W = 600;
+function F2FFollowTable({ k, d, onEdit, locked }) {
+  const hasOpen = d.followups.some(x=>!x.done); const td = fuDay(0);
+  const G = onEdit ? "132px minmax(0,1fr) 92px 100px 84px 44px" : "132px minmax(0,1fr) 92px 100px 104px";
+  const hc = {font:"500 12px/16px Roboto",color:"#475569"}; const cc = {font:"400 12px/16px Roboto",color:"#1f2937",minWidth:0};
+  const upd=(id,p)=>fuUpdate(k,y=>({...y,followups:y.followups.map(z=>z.id===id?{...z,...p}:z)}));
+  const rows = d.followups.slice().sort((a,b)=>(a.done-b.done)||((b.at||0)-(a.at||0)));
+  return (
+    <div onClick={e=>e.stopPropagation()} aria-disabled={!!locked} style={{border:"1px solid #e2e8f0",borderRadius:6,background:"#fff",overflow:"hidden",width:"100%",boxSizing:"border-box",opacity:locked?0.45:1,pointerEvents:locked?"none":"auto",filter:locked?"grayscale(0.4)":"none",transition:"opacity .15s"}}>
+      <div style={{display:"grid",gridTemplateColumns:G,gap:8,alignItems:"center",padding:"10px 12px",background:"#f8fafc",borderBottom:"1px solid #e2e8f0"}}>
+        <span style={hc}>Created Date & Time</span><span style={hc}>Notes</span><span style={hc}>Followup Date</span><span style={hc}>Created by</span><span style={{...hc,textAlign:"center"}}>Action</span>{onEdit && <span></span>}
+      </div>
+      {rows.map((x,i)=>{ const over=!x.done && x.due && x.due<td; return (
+        <div key={x.id} style={{display:"grid",gridTemplateColumns:G,gap:8,alignItems:"center",padding:"10px 12px",borderTop:i?"1px solid #eef0f3":"none",opacity:x.done?0.65:1}}>
+          <span style={cc}>{fuDt(x.at||Date.now())}</span>
+          <span style={{...cc,whiteSpace:"pre-wrap",wordBreak:"break-word",textDecoration:x.done?"line-through":"none"}}>{x.text}</span>
+          <span style={{...cc,color:over?"#CF1322":"#1f2937",fontWeight:over?500:400}}>{x.due?fuFmt(x.due):"—"}</span>
+          <span style={cc}>{x.by||x.assignee||"—"}</span>
+          <span style={{display:"flex",justifyContent:"center",alignItems:"center",gap:6}}>
+            <button type="button" onClick={()=>upd(x.id,{done:!x.done})} style={{height:26,padding:"0 10px",borderRadius:4,border:"1px solid "+(x.done?"#1677FF":"#3E9F4A"),background:"#fff",color:x.done?"#1677FF":"#237a30",font:"500 12px/16px Roboto",cursor:"pointer",whiteSpace:"nowrap"}}>{x.done?"Reopen":"Close"}</button>
+          </span>
+          {onEdit && <span style={{display:"flex",justifyContent:"center"}}>{!x.done && <button type="button" title="Edit follow-up date" aria-label="Edit follow-up date" onClick={()=>onEdit(x)} style={{flexShrink:0,display:"inline-flex",alignItems:"center",justifyContent:"center",width:26,height:26,padding:0,border:"1px solid #bfdbfe",borderRadius:4,background:"#fff",color:"#2563eb",cursor:"pointer"}}><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13.5 3.5l3 3L7 16H4v-3l9.5-9.5z"/></svg></button>}</span>}
+        </div>); })}
+    </div>
+  );
+}
+function F2FNotesSlider({ row, onClose, persist }) {
+  useFU();
+  const key = f2fKey(row); const d = fuGet(key);
+  const [tab, setTab] = useF("fu");
+  const _ef = window.__fuEdit ? d.followups.find(x=>x.id===window.__fuEdit) : null;
+  const [editId, setEditId] = useF(_ef?_ef.id:null);
+  const [text, setText] = useF(_ef?_ef.text:"");
+  const [adding, setAdding] = useF(!!_ef || d.followups.length===0 || (!!window.__fuAdd && !d.followups.some(x=>!x.done))); const [reason, setReason] = useF(""); const [other, setOther] = useF(""); const [rule, setRule] = useF(""); const [asg, setAsg] = useF(FU_ME.name); const [due, setDue] = useF(_ef&&_ef.due?_ef.due:"");
+  const ref = React.useRef(null); const closeRef = React.useRef(null);
+  React.useEffect(()=>{
+    window.__fuEdit=null; const prev = window.__fuTrigger; closeRef.current && closeRef.current.focus();
+    const esc=(e)=>{ if(e.key==="Escape"){ e.stopPropagation(); onClose(); } };
+    const down=(e)=>{ if(persist) return; if(ref.current && !ref.current.contains(e.target) && !(e.target.closest && e.target.closest("[data-fu-trigger]"))) onClose(); };
+    document.addEventListener("keydown",esc,true); document.addEventListener("mousedown",down);
+    return ()=>{ document.removeEventListener("keydown",esc,true); document.removeEventListener("mousedown",down); try{ prev && prev.focus && prev.focus(); }catch(_){} };
+  },[]);
+  const lbl = {font:"500 12px/16px Roboto",color:"#334155",marginBottom:4,display:"block"};
+  const inp = {height:32,border:"1px solid #cbd5e1",borderRadius:4,padding:"0 8px",font:"400 13px/18px Roboto",color:"#0f172a",outline:"none",background:"#fff",boxSizing:"border-box",minWidth:0,width:"100%"};
+  const nm = (n)=>n===FU_ME.name?"You":n;
+  const addNote=()=>{ const t=text.trim(); if(!t) return; fuUpdate(key,x=>({...x,notes:[...x.notes,{id:"n"+Date.now(),text:t,author:FU_ME.name,at:Date.now()}]})); setText(""); };
+  const txt = text.trim();
+  const addFu=()=>{ if(!txt || !due) return; if(editId){ fuUpdate(key,x=>({...x,followups:x.followups.map(z=>z.id===editId?{...z,text:txt,due,by:FU_ME.name}:z)})); setEditId(null); setText(""); setDue(""); setAdding(false); return; } fuUpdate(key,x=>({...x,followups:[{id:"f"+Date.now(),text:txt,due,assignee:FU_ME.name,by:FU_ME.name,at:Date.now(),done:false},...x.followups]})); setText(""); setDue(""); setAdding(false); };
+  const upd=(id,p)=>fuUpdate(key,y=>({...y,followups:y.followups.map(z=>z.id===id?{...z,...p,by:FU_ME.name}:z)}));
+  const td = fuDay(0); const hasOpen = d.followups.some(x=>!x.done);
+  const fus = d.followups.slice().sort((a,b)=>(a.done-b.done)||((b.at||0)-(a.at||0)));
+  const avatar = (n)=><span style={{width:28,height:28,borderRadius:"50%",background:n===FU_ME.name?"#C6A78F":"#cbd5e1",color:"#fff",display:"inline-flex",alignItems:"center",justifyContent:"center",font:"500 10px Roboto",flexShrink:0}}>{n===FU_ME.name?"You":n.split(" ").map(w=>w[0]).join("").slice(0,2)}</span>;
+  const pill=(n,on)=><span style={{minWidth:18,height:18,padding:"0 6px",boxSizing:"border-box",borderRadius:9,background:on?"#1677FF":"#cbd5e1",color:"#fff",font:"500 11px/18px Roboto",textAlign:"center"}}>{n}</span>;
+  const ico=<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M3.5 1.5h6l3 3v10h-9z" stroke="#334155" strokeWidth="1.2" strokeLinejoin="round"/><path d="M9.5 1.5v3h3M5.5 8h5M5.5 10.5h5" stroke="#334155" strokeWidth="1.2" strokeLinecap="round"/></svg>;
+  return ReactDOM.createPortal(
+    <React.Fragment>
+      <div style={{position:"fixed",inset:0,zIndex:880,background:"rgba(15,23,42,0.10)",pointerEvents:"none"}}></div>
+      <div ref={ref} role="dialog" aria-modal="false" aria-label={"Notes and follow-up — "+row.name} style={{position:"fixed",top:0,right:0,bottom:0,width:FU_W,maxWidth:"100vw",background:"#fff",zIndex:persist?1100:881,display:"flex",flexDirection:"column",borderLeft:"1px solid #e5e7eb",animation:"docsSlide .22s cubic-bezier(0.32,0.72,0,1)"}}>
+        <style>{"@keyframes docsSlide { from { transform: translateX(100%); } to { transform: translateX(0); } }"}</style>
+        <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"14px 16px",gap:12}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,minWidth:0}}>
+            {ico}
+            <span style={{font:"500 14px/20px Roboto",color:"#1f2937",whiteSpace:"nowrap"}}>Follow-up</span>
+            <span style={{minWidth:20,height:20,padding:"0 7px",boxSizing:"border-box",borderRadius:10,background:"#1c2d42",color:"#fff",font:"500 11px/20px Roboto",textAlign:"center"}}>{d.followups.length}</span>
+          </div>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" style={{width:32,height:32,border:"none",borderRadius:4,background:"#1677FF",color:"#fff",cursor:"pointer",font:"400 14px/14px Roboto"}}>✕</button>
+        </div>
+        <div style={{flex:1,minHeight:0,overflowY:"auto",padding:16,display:"flex",flexDirection:"column",gap:16}}>
+          {!adding && <button type="button" onClick={()=>setAdding(true)} style={{alignSelf:"flex-start",height:32,padding:"0 16px",borderRadius:4,border:"1px solid #1677FF",background:"#fff",cursor:"pointer",font:"500 13px/18px Roboto",color:"#1677FF"}}>Add follow-up</button>}
+          {adding && <div style={{background:"#f5f9ff",border:"1px solid #d6e4f5",borderRadius:8,padding:12,display:"flex",flexDirection:"column",gap:8}}>
+            <textarea value={text} onChange={e=>setText(e.target.value)} placeholder="Write a note…" rows={3} style={{border:"1px solid #d0d7e2",borderRadius:4,padding:"8px 10px",font:"400 13px/18px Roboto",color:"#1f2937",outline:"none",resize:"vertical",width:"100%",boxSizing:"border-box",background:"#fff"}} />
+            <span style={{font:"400 11px/14px Roboto",color:"#64748b"}}>{editId?"Edit follow-up date":"Follow-up date"} <span style={{color:"#ef4444"}}>*</span></span>
+            <div style={{display:"flex",alignItems:"flex-end",justifyContent:"space-between",gap:8,flexWrap:"wrap"}}>
+              <input type="date" value={due} onChange={e=>setDue(e.target.value)} style={{...inp,width:140}} />
+              <span style={{display:"flex",gap:8}}>
+                <button type="button" onClick={()=>{ setText(""); setDue(""); setEditId(null); if(d.followups.length) setAdding(false); else onClose(); }} style={{height:32,padding:"0 16px",border:"1px solid #d0d7e2",borderRadius:4,background:"#fff",color:"#1f2937",font:"500 13px/18px Roboto",cursor:"pointer"}}>Cancel</button>
+                <button type="button" disabled={!txt||!due} onClick={addFu} style={{height:32,padding:"0 16px",border:"none",borderRadius:4,background:(txt&&due)?"#1677FF":"#c7d3e3",color:"#fff",font:"500 13px/18px Roboto",cursor:(txt&&due)?"pointer":"not-allowed"}}>{editId?"Update":"Save Note"}</button>
+              </span>
+            </div>
+          </div>}
+          {d.followups.length===0 ? <div style={{padding:"12px 0",textAlign:"center",font:"400 13px/18px Roboto",color:"#94a3b8"}}>No follow-ups scheduled.</div> : <F2FFollowTable k={key} d={d} locked={!!editId} onEdit={(x)=>{ setEditId(x.id); setText(x.text||""); setDue(x.due||""); setAdding(true); }} />}
+        </div>
+      </div>
+    </React.Fragment>, document.body);
+}
+const F2F_CRIT = { timely:"Timely Encounter", eligible:"Eligible Practitioners", primary:"Primary HH Reason", homebound:"HomeBound", skilled:"Skilled Services Need", docs:"Documentation & Signature" };
+const F2F_FAILS = { "Rachel Martin":["timely","docs"], "William Peel":["timely","eligible","docs"], "Joseph Dyan":["primary"] };
+const f2fFailKeys = (r)=> r.req==="Not Met" ? (F2F_FAILS[r.name]||["homebound"]) : [];
+const f2fReasons = (r)=> f2fFailKeys(r).map(k=>F2F_CRIT[k]);
+function F2FFailCell({ r }) {
+  const [hov,setHov] = useF(null);
+  React.useEffect(()=>{ if(!hov) return; const c=()=>setHov(null); window.addEventListener("scroll",c,true); return ()=>window.removeEventListener("scroll",c,true); },[hov]);
+  const list = f2fReasons(r);
+  if (!list.length) return <span style={{font:"400 12px/16px Roboto",color:"#94a3b8"}}>—</span>;
+  const flag = <svg width="12" height="12" viewBox="0 0 16 16" fill="none" style={{flexShrink:0}}><path d="M3.5 14V2.5M3.5 3h8l-1.8 3 1.8 3h-8" fill="#fecaca" stroke="#CF1322" strokeWidth="1.3" strokeLinejoin="round" strokeLinecap="round"/></svg>;
+  const tag = (t,i)=><span key={i} style={{display:"inline-flex",alignItems:"center",gap:5,minWidth:0,flex:"0 1 auto",overflow:"hidden",boxSizing:"border-box",height:24,padding:"0 8px",border:"1px solid #f5c2c2",borderRadius:4,background:"#FFF4F4",color:"#CF1322",font:"500 12px/16px Roboto",whiteSpace:"nowrap"}}>{flag}<span style={{overflow:"hidden",textOverflow:"ellipsis"}}>{t}</span></span>;
+  return (
+    <div onMouseEnter={(e)=>setHov(e.currentTarget.getBoundingClientRect())} onMouseLeave={()=>setHov(null)} style={{display:"flex",alignItems:"center",gap:6,minWidth:0,width:"100%"}}>
+      {tag(list[0],0)}
+      {list.length>1 && <span style={{flex:"none",font:"500 12px/16px Roboto",color:"#CF1322",whiteSpace:"nowrap",cursor:"default"}}>+{list.length-1} more</span>}
+      {hov && list.length>1 && <div style={{position:"fixed",top:hov.bottom+4,left:hov.left,zIndex:900,background:"#fff",border:"1px solid #e5e7eb",borderRadius:6,boxShadow:"0 8px 24px rgba(15,23,42,.15)",padding:8,display:"flex",flexDirection:"column",gap:6,alignItems:"flex-start"}}>{list.map(tag)}</div>}
+    </div>
+  );
+}
 function F2FDelayedTag() {
   return <span style={{display:"inline-flex",alignItems:"center",border:"1px solid #f5b8a3",borderRadius:5,padding:"5px 12px",font:"500 12px/16px Roboto",color:"#B7401A",background:"#FEF1EC",whiteSpace:"nowrap"}}>485 Delayed</span>;
 }
@@ -124,88 +296,230 @@ function F2FExceptionTag() {
   return <span style={{display:"inline-flex",alignItems:"center",gap:5,border:"1px solid #f1d58a",borderRadius:5,padding:"5px 12px",font:"500 12px/16px Roboto",color:"#a37a06",background:"#FFF8E6"}}>Exception</span>;
 }
 
-const F2FTableRow = React.memo(function F2FTableRow({ r, onView, reviewed, onReviewed, approved, onApproved }) {
+const F2F_W = { ...Object.fromEntries(F2F_PARAMS.map(p=>[p.k,84])), name:150, mrn:140, branch:72, refSrc:112, soc:82, trigger:100, auditDate:92, encounter:116, due:136, remain:124, ehr:72, at:72, auditor:124, req:176, fail:200, fu:150, details:92, reviewed:96, rerun:104, ehrUpd:104 };
+const F2F_DEFAULT_LAYOUT = { order: ["name","mrn","branch","refSrc","soc","trigger","auditDate","encounter","due","remain","auditor","rerun","ehr",...F2F_PARAMS.map(p=>p.k),"fail","req","fu","details","reviewed","at","ehrUpd"], hidden:{}, frozen:2, frozenR:6 };
+const f2fEffLayout = (L)=>({ ...L, frozen:(L.frozen==null?2:L.frozen), frozenR:((L.frozenR==null||L.frozenR<6)?6:L.frozenR) });
+function f2fLayoutCols(layout, result) {
+  const L = layout || F2F_DEFAULT_LAYOUT;
+  let base = L.order.slice(); if (base.indexOf("fail")<0) { const ri = base.indexOf("req"); base.splice(ri<0?base.length:ri+1,0,"fail"); } if (base.indexOf("fu")<0) { const di = base.indexOf("details"); base.splice(di<0?base.length:di,0,"fu"); }
+  if (base.indexOf("p01")<0) { let fi = base.indexOf("fail"); if (fi<0) fi = base.indexOf("req"); base.splice(fi<0?base.length:fi,0,...F2F_PARAMS.map(p=>p.k)); }
+  let order = base.concat(F2F_COLS.map(c=>c.key).filter(k=>base.indexOf(k)<0));
+  const PK = F2F_PARAMS.map(p=>p.k);
+  if (result) order = ["name","mrn",...PK,"req",...order.filter(k=>k!=="name"&&k!=="mrn"&&k!=="req"&&PK.indexOf(k)<0)];
+  const by = F2F_COLS.reduce((m,c)=>(m[c.key]=c,m),{});
+  const vis = k=>by[k] && !(L.hidden||{})[k] && (result ? (k!=="details"&&k!=="ehrUpd") : PK.indexOf(k)<0);
+  const out = order.filter(vis).map(k=>({ ...by[k], w:F2F_W[k] }));
+  const fz = result?2:(L.frozen==null?2:L.frozen), fr = result?0:((L.frozenR==null||L.frozenR<6)?6:L.frozenR);
+  out.frozen = order.slice(0,fz).filter(vis).length;
+  out.frozenR = fr ? order.slice(-fr).filter(vis).length : 0;
+  return out;
+}
+const f2fDiv = (cols,i)=>{ if(!cols[i].group) return null; const L="1px solid #c3cddb"; return { alignSelf:"stretch", display:"flex", alignItems:"center", justifyContent:"center", borderLeft:L, borderRight:(i===cols.length-1||!cols[i+1].group)?L:undefined }; };
+const f2fGrid = (cols)=>cols.map(c=>c.w+"px").join(" ");
+const f2fW = (cols)=>cols.reduce((a,c)=>a+c.w,0)+(cols.length-1)*8+24;
+const f2fSticky = (cols, i, pad, head) => {
+  const F = cols.frozen||0, FR = cols.frozenR||0, bg = head?"#f8fafc":"#fff", z = head?9:5;
+  if (FR && i>=cols.length-FR && i>=F) {
+    let r = pad; for (let k=i+1;k<cols.length;k++) r += cols[k].w+8;
+    const f = [ i===cols.length-1 ? `${pad+8}px 0 0 0 ${bg}` : `8px 0 0 0 ${bg}`, `-8px 0 0 0 ${bg}` ];
+    if (i===cols.length-FR) f.push("-12px 0 9px -7px rgba(15,23,42,0.18)");
+    return { position:"sticky", right:r, zIndex:z, alignSelf:"stretch", background:bg, boxShadow:f.join(", ") };
+  }
+  if (i<0 || i>=F) return null;
+  let l = 0; for (let k=0;k<i;k++) l += cols[k].w+8;
+  const f = [ i===0 ? `-${pad+8}px 0 0 0 ${bg}` : `-8px 0 0 0 ${bg}`, `8px 0 0 0 ${bg}` ];
+  if (i===F-1) f.push("12px 0 9px -7px rgba(15,23,42,0.18)");
+  return { position:"sticky", left:l, zIndex:z, alignSelf:"stretch", background:bg, boxShadow:f.join(", ") };
+};
+
+function f2fSummary(r) {
+  const fk = f2fFailKeys(r), hp = !!r.harper, fail = r.req !== "Met";
+  if (hp) return F2F_HP_CARDS.map(c=>({ title:c.title, sub:c.sub, bad:c.status!=="pass" }));
+  const bad = (k)=>fk.includes(k);
+  return [
+    { title:"Timely Encounter", sub:(r.encounter||"07/15/25")+" | Performed within 90/30 day timeframe", bad:bad("timely") },
+    { title:"Eligible Practitioners", sub:"Dr. John Smith | MD", bad:bad("eligible") },
+    { title:"Primary HH Reason", sub:"I44.0: Chronic obstructive pulmonary disease with acute lower respiratory infection", bad:bad("primary") },
+    { title:"HomeBound", sub:fail&&bad("homebound")?"No Reason Found":"Considerable and taxing effort required to leave home", bad:fail&&bad("homebound") },
+    { title:"Skilled Services Need", sub:"Skilled nursing 2x/week | Respiratory assessment and management", bad:bad("skilled") },
+    { title:"Documentation & Signature", sub:"Clinic | Signed by MD | Initial | Need for skilled services", bad:bad("docs") },
+  ];
+}
+function F2FSummaryTip({ r, rect }) {
+  const items = f2fSummary(r);
+  const W = 470, left = Math.max(12, Math.min(window.innerWidth - W - 12, rect.left + rect.width/2 - W/2));
+  const below = rect.bottom + 8 + 400 < window.innerHeight; const top = below ? rect.bottom + 8 : Math.max(12, rect.top - 8 - 392);
+  return ReactDOM.createPortal(
+    <div style={{position:"fixed",left,top,width:W,boxSizing:"border-box",background:"#fff",borderRadius:12,boxShadow:"0 6px 24px rgba(0,0,0,.2)",padding:"14px 22px 10px",zIndex:3000,pointerEvents:"none"}}>
+      {items.map((it,i)=>(<div key={it.title} style={{display:"flex",alignItems:"center",gap:14,padding:"9px 0"}}>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{font:"500 15px/20px Roboto",color:"rgba(0,0,0,.85)"}}>{it.title}</div>
+          <div style={{font:"400 12px/17px Roboto",color:"rgba(0,0,0,.6)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{it.sub}</div>
+        </div>
+        <F2FStatusIcon status={it.bad?"fail":"pass"} />
+      </div>))}
+    </div>, document.body);
+}
+const F2FTableRow = React.memo(function F2FTableRow({ r, cols, onView, reviewed, onReviewed, onFollow, fuActive, linkName }) {
+  useFU(); useF2FOv(); r = f2fEff(r);
+  const [rerunExtra, setRerunExtra] = React.useState(0); const [tipRect, setTipRect] = React.useState(null);
   const cell = (align)=>({ font:"500 12px/16px Roboto", color:"#333333", textAlign:align||"left", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" });
   const R = window.__resources||{};
   const atSrc = r.at==="complete" ? (R.atCompleted||"icons/at-completed.png") : r.at==="inprogress" ? (R.atInProgress||"icons/at-in-progress.png") : (R.atNeedsAttention||"icons/at-needs-attention.png");
   const atLabel = r.at==="complete" ? "Complete" : r.at==="inprogress" ? "In Progress" : "Needs Attention";
   const biz = f2fBizOf(r);
   const delayed = biz==="delayed";
-  return (
-    <div style={{display:"grid",gridTemplateColumns:F2F_GRID,alignItems:"center",height:66,padding:"0 11px",border:"1px solid #e2e8f0",borderRadius:6,marginBottom:8,boxShadow:"0 1px 2px rgba(15,23,42,0.03)",background:"#fff",gap:8}}>
-      <div style={cell()} title={r.name}>{r.name}</div>
-      <div style={cell()}>{r.mrn}</div>
-      <div style={cell()}>{r.branch}</div>
-      <div style={cell()}>{r.refSrc}</div>
-      <div style={cell()}>{r.soc}</div>
-      <div style={cell()}>{r.trigger}</div>
-      <div style={cell()}>{delayed ? "" : r.auditDate}</div>
-      <div style={cell("center")}>{delayed ? "" : r.encounter}</div>
-      <div style={cell("center")}>{delayed ? "" : r.due}</div>
-      <div style={{display:"flex",justifyContent:"center"}}>{delayed ? null : r.remainKind==="none" ? <span style={cell("center")}>—</span> : <DaysRemainingPill text={r.remain} kind={r.remainKind} />}</div>
-      <div style={{display:"flex",justifyContent:"center"}}>
+  const M = {
+    name: <div style={cell()} title={r.name}>{linkName && !(f2fBizOf(r)==="delayed") ? <a href="#" onClick={(ev)=>{ev.preventDefault(); onView&&onView(r);}} style={{color:"#2563eb",textDecoration:"none",font:"500 12px/16px Roboto"}} style-hover={{textDecoration:"underline"}}>{r.name}</a> : r.name}</div>,
+    mrn: <div style={cell()}>{r.mrn}</div>,
+    branch: <div style={cell()}>{r.branch}</div>,
+    refSrc: <div style={cell()}>{r.refSrc}</div>,
+    soc: <div style={cell()}>{r.soc}</div>,
+    trigger: <div style={cell()}>{r.trigger}</div>,
+    auditDate: <div style={cell()}>{delayed ? "" : r.auditDate}</div>,
+    encounter: <div style={cell("center")}>{delayed ? "" : r.encounter}</div>,
+    due: <div style={cell("center")}>{delayed ? "" : r.due}</div>,
+    remain: <div style={{display:"flex",justifyContent:"center"}}>{delayed ? null : r.remainKind==="none" ? <span style={cell("center")}>—</span> : <DaysRemainingPill text={r.remain} kind={r.remainKind} />}</div>,
+    ehr: <div style={{display:"flex",justifyContent:"center"}}>
         {delayed ? <span style={{...cell("center"),color:"#64748b"}}>-</span> : <svg width="15" height="15" viewBox="0 0 24 24" fill="none">{r.ehr
           ? <path d="M20 6L9 17l-5-5" stroke="#3E9F4A" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"/>
           : <path d="M18 6L6 18M6 6l12 12" stroke="#E9572A" strokeWidth="2.6" strokeLinecap="round"/>}
         </svg>}
-      </div>
-      <div style={{display:"flex",justifyContent:"center"}}><img title={atLabel} src={atSrc} alt={atLabel} style={{width:18,height:18,objectFit:"contain"}} /></div>
-      <div style={{...cell("center"),whiteSpace:"normal"}}>{r.auditor}</div>
-      <div style={{display:"flex",justifyContent:"center"}}>{delayed ? <F2FDelayedTag /> : biz==="exception" ? <F2FExceptionTag /> : <PBComplianceCell met={biz==="met"} source={r.source||"ai"} />}</div>
-      <div style={cell("center")}>
+      </div>,
+    ehrUpd: <div style={{display:"flex",justifyContent:"center"}}>
+        {delayed ? <span style={{...cell("center"),color:"#64748b"}}>-</span> : r.ehr
+          ? <span title="EHR up to date" aria-disabled="true" style={{display:"inline-flex",width:26,height:26,cursor:"not-allowed"}}><svg width="26" height="26" viewBox="0 0 26 26" fill="none"><rect x="1" y="1" width="24" height="24" rx="12" stroke="#BFBFBF" strokeWidth="2"/><path d="M9.52918 11.5293C9.46051 11.603 9.37771 11.6621 9.28571 11.7031C9.19372 11.7441 9.0944 11.7662 8.9937 11.7679C8.893 11.7697 8.79297 11.7512 8.69958 11.7135C8.60619 11.6757 8.52136 11.6196 8.45014 11.5484C8.37892 11.4772 8.32278 11.3923 8.28505 11.2989C8.24733 11.2055 8.22881 11.1055 8.23059 11.0048C8.23236 10.9041 8.2544 10.8048 8.2954 10.7128C8.33639 10.6208 8.39549 10.538 8.46918 10.4693L12.4692 6.46934C12.6098 6.32889 12.8004 6.25 12.9992 6.25C13.1979 6.25 13.3886 6.32889 13.5292 6.46934L17.5292 10.4693C17.6029 10.538 17.662 10.6208 17.703 10.7128C17.7439 10.8048 17.766 10.9041 17.7678 11.0048C17.7695 11.1055 17.751 11.2055 17.7133 11.2989C17.6756 11.3923 17.6194 11.4772 17.5482 11.5484C17.477 11.6196 17.3922 11.6757 17.2988 11.7135C17.2054 11.7512 17.1054 11.7697 17.0047 11.7679C16.904 11.7662 16.8046 11.7441 16.7126 11.7031C16.6206 11.6621 16.5378 11.603 16.4692 11.5293L13.7492 8.80934V18.4993C13.7492 18.6983 13.6702 18.889 13.5295 19.0297C13.3889 19.1703 13.1981 19.2493 12.9992 19.2493C12.8003 19.2493 12.6095 19.1703 12.4688 19.0297C12.3282 18.889 12.2492 18.6983 12.2492 18.4993V8.80934L9.52918 11.5293Z" fill="#BFBFBF"/></svg></span>
+          : <button type="button" title="Update EHR" aria-label="Update EHR" style={{display:"inline-flex",width:26,height:26,padding:0,border:"none",background:"transparent",cursor:"pointer",borderRadius:"50%"}} style-hover={{opacity:.75}}><svg width="26" height="26" viewBox="0 0 26 26" fill="none"><rect x="1" y="1" width="24" height="24" rx="12" stroke="#007AFF" strokeWidth="2"/><path d="M9.52918 11.5293C9.46051 11.603 9.37771 11.6621 9.28571 11.7031C9.19372 11.7441 9.0944 11.7662 8.9937 11.7679C8.893 11.7697 8.79297 11.7512 8.69958 11.7135C8.60619 11.6757 8.52136 11.6196 8.45014 11.5484C8.37892 11.4772 8.32278 11.3923 8.28505 11.2989C8.24733 11.2055 8.22881 11.1055 8.23059 11.0048C8.23236 10.9041 8.2544 10.8048 8.2954 10.7128C8.33639 10.6208 8.39549 10.538 8.46918 10.4693L12.4692 6.46934C12.6098 6.32889 12.8004 6.25 12.9992 6.25C13.1979 6.25 13.3886 6.32889 13.5292 6.46934L17.5292 10.4693C17.6029 10.538 17.662 10.6208 17.703 10.7128C17.7439 10.8048 17.766 10.9041 17.7678 11.0048C17.7695 11.1055 17.751 11.2055 17.7133 11.2989C17.6756 11.3923 17.6194 11.4772 17.5482 11.5484C17.477 11.6196 17.3922 11.6757 17.2988 11.7135C17.2054 11.7512 17.1054 11.7697 17.0047 11.7679C16.904 11.7662 16.8046 11.7441 16.7126 11.7031C16.6206 11.6621 16.5378 11.603 16.4692 11.5293L13.7492 8.80934V18.4993C13.7492 18.6983 13.6702 18.889 13.5295 19.0297C13.3889 19.1703 13.1981 19.2493 12.9992 19.2493C12.8003 19.2493 12.6095 19.1703 12.4688 19.0297C12.3282 18.889 12.2492 18.6983 12.2492 18.4993V8.80934L9.52918 11.5293Z" fill="#007AFF"/></svg></button>}
+      </div>,
+    rerun: (()=>{ const base = biz==="met" ? 0 : (String(r.mrn||"").split("").reduce((a,ch)=>a+ch.charCodeAt(0),0) % 3), n = base + rerunExtra;
+      return <div style={{display:"flex",alignItems:"center",justifyContent:"center",gap:8}}>
+        <span title={n+(n===1?" rerun":" reruns")+" so far"} style={{minWidth:24,height:22,padding:"0 6px",boxSizing:"border-box",borderRadius:10,background:n?"#E6F4FF":"#f1f5f9",color:n?"#1677FF":"#94a3b8",font:"500 12px/22px Roboto",textAlign:"center"}}>{String(n).padStart(2,"0")}</span>
+      </div>; })(),
+    at: <div style={{display:"flex",justifyContent:"center"}}><img title={atLabel} src={atSrc} alt={atLabel} style={{width:18,height:18,objectFit:"contain"}} /></div>,
+    auditor: <div style={{...cell("center"),whiteSpace:"normal"}}>{r.auditor}</div>,
+    req: <div onMouseEnter={(!linkName&&!delayed&&biz!=="exception")?(e=>setTipRect(e.currentTarget.getBoundingClientRect())):undefined} onMouseLeave={()=>setTipRect(null)} style={{display:"flex",justifyContent:"center"}}>{delayed ? <F2FDelayedTag /> : biz==="exception" ? <F2FExceptionTag /> : <PBComplianceCell met={biz==="met"} source={r.source||"ai"} />}{tipRect && <F2FSummaryTip r={r} rect={tipRect} />}</div>,
+    fail: <div style={{display:"flex",alignItems:"center",minWidth:0,overflow:"hidden"}}><F2FFailCell r={r} /></div>,
+    fu: <div style={{display:"flex",justifyContent:"center"}}><F2FFollowCell r={r} active={fuActive} onOpen={onFollow} /></div>,
+    details: <div style={cell("center")}>
         {delayed
           ? <span aria-disabled="true" title="Unavailable until the 485 is received" style={{color:"#b0b0b0",font:"500 12px/16px Roboto",cursor:"not-allowed"}}>View Details</span>
           : <a href="#" onClick={(e)=>{e.preventDefault(); onView&&onView(r);}} style={{color:"#2563eb",font:"500 12px/16px Roboto",textDecoration:"none"}}>View Details</a>}
-      </div>
-      <div style={cell("center")}>
+      </div>,
+    reviewed: <div style={cell("center")}>
         <span role="checkbox" aria-checked={!!reviewed} tabIndex={0} onClick={()=>onReviewed&&onReviewed()} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:16,height:16,border:`1px solid ${reviewed?"#2563eb":"#d8d8d8"}`,borderRadius:3,background:reviewed?"#2563eb":"#fff",cursor:"pointer"}}>
           {reviewed && <span style={{color:"#fff",fontSize:11,lineHeight:1,fontWeight:700}}>✓</span>}
         </span>
-      </div>
-      <div style={cell("center")}>
-        <span role="checkbox" aria-checked={!!approved} tabIndex={0} onClick={()=>onApproved&&onApproved()} style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:16,height:16,border:`1px solid ${approved?"#2563eb":"#d8d8d8"}`,borderRadius:3,background:approved?"#2563eb":"#fff",cursor:"pointer"}}>
-          {approved && <span style={{color:"#fff",fontSize:11,lineHeight:1,fontWeight:700}}>✓</span>}
-        </span>
-      </div>
+      </div>,
+  };
+  const ps = f2fParamStatus(r);
+  F2F_PARAMS.forEach((p,i)=>{ const s = ps ? ps[i] : null; M[p.k] = s ? <div style={{display:"flex",justifyContent:"center"}} title={p.label+" \u2014 "+(s==="met"?"Met":"Unmet")}><PBMatchPill value={s==="met"?"Met":"Unmet"} /></div> : <div style={{...cell("center"),color:"#94a3b8"}}>\u2014</div>; });
+  const fd = fuGet(f2fKey(r)); const openFu = fd.followups.filter(x=>!x.done); const expanded = false;
+  return (
+    <div style={{marginBottom:8}}>
+    <div style={{display:"grid",gridTemplateColumns:f2fGrid(cols),alignItems:"center",height:66,padding:"0 11px",border:"1px solid #e2e8f0",borderRadius:6,marginBottom:0,boxShadow:"0 1px 2px rgba(15,23,42,0.03)",background:fuActive?"#f5f9ff":"#fff",gap:8,outline:fuActive?"1px solid #93c5fd":"none"}}>
+      {cols.map((c,i)=>{ const st=f2fSticky(cols,i,11); return React.cloneElement(M[c.key],{ key:c.key, style:{ ...(st?{display:"flex",alignItems:"center",justifyContent:c.align==="center"?"center":"flex-start"}:null), ...M[c.key].props.style, ...(f2fDiv(cols,i)||{}), ...(st||{}) } }); })}
+    </div>
+    {expanded && <div style={{position:"sticky",left:0,width:"100%",maxWidth:"calc(100vw - 96px)",boxSizing:"border-box",padding:"8px 0 4px 0"}}><F2FFollowTable k={f2fKey(r)} d={{...fd,followups:openFu}} /></div>}
     </div>
   );
 });
 
-function F2FAuditTable({ rows, onView, reviewed, onReviewed, approved, onApproved }) {
+function F2FAuditTable({ linkName, rows: rowsIn, cols, onView, reviewed, onReviewed, onSettings, onFollow, fuKey }) {
+  const [sk, setSk] = React.useState(null); const [sd, setSd] = React.useState("asc");
+  const NOSORT = ["details","reviewed","ehr","at","req","ehrUpd","rerun"];
+  const onSortCol = (k)=>{ if(sk===k) setSd(d=>d==="asc"?"desc":"asc"); else { setSk(k); setSd("asc"); } };
+  const rows = React.useMemo(()=>{
+    if(!sk) return rowsIn;
+    const pi = F2F_PARAMS.findIndex(p=>p.k===sk);
+    const val = (r)=>{ if(pi>=0){ const ps=f2fParamStatus(f2fEff(r)); const s=ps?ps[pi]:null; return s==="met"?0:s?1:2; } const v=r[sk]; return v==null?"":v; };
+    const out=[...rowsIn].sort((a,b)=>{ const x=val(a), y=val(b); const c = typeof x==="number"&&typeof y==="number" ? x-y : String(x).localeCompare(String(y),undefined,{numeric:true}); return sd==="asc"?c:-c; });
+    return out;
+  },[rowsIn,sk,sd]);
   return (
-    <div style={{padding:"0 24px 24px",overflowX:"auto"}}>
-      <div style={{minWidth:1500}}>
-        <div style={{display:"grid",gridTemplateColumns:F2F_GRID,alignItems:"center",background:"#f8fafc",borderBottom:"1px solid #e2e8f0",minHeight:48,padding:"4px 12px",gap:8,marginBottom:8}}>
-          {F2F_COLS.map(c=>(
-            <div key={c.key} style={{font:"500 11px/14px Roboto",color:"#64748b",display:"flex",alignItems:"center",justifyContent:c.align==="center"?"center":"flex-start",textAlign:c.align||"left",userSelect:"none",gap:2}}>
-              {!["details","reviewed","approved","ehr","at","req"].includes(c.key) && <SortArrows active={false} dir="asc" />}
-              <span>{c.label}</span>
+    <div style={{padding:"0 24px 24px"}}>
+      <div className="ws-scrollbody ws-hscroll" style={{overflow:"auto",maxHeight:"calc(100vh - 330px)",minHeight:320}}>
+      <div style={{width:f2fW(cols)}}>
+        <div style={{position:"sticky",top:0,zIndex:20,marginBottom:8,background:"#f8fafc"}}>
+        {cols.some(c=>c.group) && <div style={{display:"grid",gridTemplateColumns:f2fGrid(cols),gap:8,padding:"6px 12px 0",background:"#f8fafc"}}>
+          {(()=>{ const out=[]; for(let i=0;i<cols.length;i++){ const g=cols[i].group; if(!g){ out.push(<div key={"b"+i} style={{gridColumn:String(i+1),...(f2fSticky(cols,i,12,true)||{})}}></div>); continue; } let j=i; while(j+1<cols.length && cols[j+1].group===g) j++; out.push(<div key={"b"+i} style={{gridColumn:(i+1)+" / span "+(j-i+1),height:26,display:"flex",alignItems:"center",justifyContent:"center",background:"#e8eef6",border:"1px solid #d5deea",borderRadius:4,font:"500 11px/14px Roboto",color:"#334155",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",padding:"0 6px"}}>{g}</div>); i=j; } return out; })()}
+        </div>}
+        <div style={{display:"grid",gridTemplateColumns:f2fGrid(cols),alignItems:"center",background:"#f8fafc",borderBottom:"1px solid #e2e8f0",minHeight:48,padding:"4px 12px",gap:8}}>
+          {cols.map((c,i)=>(
+            <div key={c.key} onClick={!NOSORT.includes(c.key)?()=>onSortCol(c.key):undefined} style={{font:"500 11px/14px Roboto",color:"#64748b",display:"flex",alignItems:"center",justifyContent:c.align==="center"?"center":"flex-start",textAlign:c.align||"left",userSelect:"none",gap:2,cursor:NOSORT.includes(c.key)?"default":"pointer",...(f2fDiv(cols,i)||{}),...(f2fSticky(cols,i,12,true)||{})}}>
+              {!NOSORT.includes(c.key) && <SortArrows active={sk===c.key} dir={sd} />}
+              <span title={c.full} style={c.group?{textAlign:"center",whiteSpace:"normal"}:null}>{c.label}</span>
               {c.info && <InfoCircle />}
+              {i===cols.length-1 && <button type="button" title="Manage columns" onClick={(e)=>{ e.stopPropagation(); onSettings && onSettings(); }} style={{width:22,height:22,flex:"none",display:"inline-flex",alignItems:"center",justifyContent:"center",border:"1px solid transparent",borderRadius:4,background:"none",cursor:"pointer",padding:0,transition:"background .12s",marginLeft:4}} onMouseEnter={e=>{ e.currentTarget.style.background="#eef2f7"; }} onMouseLeave={e=>{ e.currentTarget.style.background="none"; }}><svg width="15" height="15" viewBox="0 0 20 20" fill="none"><path d="M8.6 2.6h2.8l.4 2.1c.5.2 1 .5 1.4.8l2-.7 1.4 2.4-1.6 1.4c.1.5.1 1.1 0 1.6l1.6 1.4-1.4 2.4-2-.7c-.4.3-.9.6-1.4.8l-.4 2.1H8.6l-.4-2.1c-.5-.2-1-.5-1.4-.8l-2 .7-1.4-2.4 1.6-1.4c-.1-.5-.1-1.1 0-1.6L3.4 7.2l1.4-2.4 2 .7c.4-.3.9-.6 1.4-.8l.4-2.1z" stroke="#64748b" strokeWidth="1.4" strokeLinejoin="round"/><circle cx="10" cy="10" r="2.4" stroke="#64748b" strokeWidth="1.4"/></svg></button>}
             </div>
           ))}
         </div>
-        <ScrollBody>
+        </div>
+        <div>
           {rows.length===0
             ? <div style={{padding:"48px 24px",textAlign:"center",font:"400 13px/18px Roboto",color:"#94a3b8",border:"1px solid #e2e8f0",borderRadius:6,background:"#fff"}}>No F2F audits match the current filters.</div>
-            : rows.map((r,i)=>(<F2FTableRow key={i} r={r} onView={onView} reviewed={!!reviewed[f2fKey(r)]} onReviewed={()=>onReviewed(f2fKey(r))} approved={!!(approved||{})[f2fKey(r)]} onApproved={()=>onApproved&&onApproved(f2fKey(r))} />))}
-          <div style={{padding:"16px 24px",font:"400 12px/16px Roboto",color:"#94a3b8",textAlign:"center"}}>End of list — {rows.length} of {f2fRows.length} patients shown</div>
-        </ScrollBody>
+            : rows.map((r,i)=>(<F2FTableRow key={i} linkName={linkName} r={r} cols={cols} onView={onView} reviewed={!!reviewed[f2fKey(r)]} onReviewed={()=>onReviewed(f2fKey(r))} onFollow={onFollow} fuActive={fuKey===f2fKey(r)} />))}
+        </div>
+      </div>
       </div>
     </div>
   );
 }
 
-function F2FTitleCluster() {
+function F2FTitleCluster({ result, onResult, unmetOnly, onUnmet }) {
   return (
     <div>
       <div style={{font:"500 15px/20px Roboto",color:"#0f172a"}}>Face To Face Encounter Audit View</div>
       <div style={{font:"400 12px/18px Roboto",color:"#94a3b8",marginTop:6}}>Face to Face Audit Details Summary</div>
-      <div style={{marginTop:10,background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:6,padding:"8px 12px",font:"400 12px/16px Roboto",color:"#64748b",display:"inline-block"}}>Click View Details to view Face to Face audit details for specific patients</div>
+      <div style={{marginTop:10,display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}><div style={{background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:6,padding:"8px 12px",display:"inline-flex",alignItems:"center",gap:10}}><span style={{font:"500 12px/16px Roboto",color:result?"#1d4ed8":"#475569",whiteSpace:"nowrap"}}>Audit Result Mode</span><span role="switch" aria-checked={!!result} tabIndex={0} onClick={()=>onResult&&onResult(!result)} onKeyDown={(ev)=>{ if(ev.key===" "||ev.key==="Enter"){ ev.preventDefault(); onResult&&onResult(!result); } }} style={{position:"relative",width:34,height:18,borderRadius:9,background:result?"#1677FF":"#cbd5e1",cursor:"pointer",flexShrink:0,transition:"background .15s"}}><span style={{position:"absolute",top:2,left:result?18:2,width:14,height:14,borderRadius:"50%",background:"#fff",boxShadow:"0 1px 2px rgba(0,0,0,.25)",transition:"left .15s"}}></span></span></div></div>
     </div>
   );
 }
 
-function F2FStatusStrip({ counts, active, onPick, onReset, anyFilter, sourceFilter, onSourceFilter }) {
+function F2FSubMenu({ status, reasonRows, initial, onApply, result }) {
+  const [pSel, setPSel] = useF(()=>initial && initial.params && initial.params.length ? initial.params : F2F_PARAMS.map(p=>p.k));
+  const pCnt = React.useMemo(()=>{ const m={}; F2F_PARAMS.forEach(p=>m[p.k]=0); reasonRows.forEach(r=>{ const ps=f2fParamStatus(f2fEff(r)); if(ps) ps.forEach((s,i)=>{ if(s===status) m[F2F_PARAMS[i].k]++; }); }); return m; },[reasonRows,status]);
+  const [sources, setSources] = useF(()=>initial && initial.sources ? initial.sources : ["ai","override"]);
+  const [tab, setTab] = useF("result");
+  const opts = React.useMemo(()=>{ const s=new Set(); reasonRows.forEach(r=>f2fReasons(r).forEach(x=>s.add(x))); return [...s].sort(); }, [reasonRows]);
+  const [picked, setPicked] = useF(()=>initial && initial.reasons && initial.reasons.length ? initial.reasons : null);
+  const sel = picked ? opts.filter(o=>picked.includes(o)) : opts;
+  const unmet = status==="unmet";
+  const showReasons = false;
+  const allOn = sel.length===opts.length;
+  const allSrc = sources.length===2;
+  const cnt = (id)=>String(reasonRows.filter(r=>(r.source||"ai")===id).length).padStart(2,"0");
+  const toggle = (o)=>setPicked(sel.includes(o) ? sel.filter(x=>x!==o) : [...sel,o]);
+  const togSrc = (id)=>setSources(s=>s.includes(id)?s.filter(x=>x!==id):[...s,id]);
+  const box = (on)=>(<span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:16,height:16,borderRadius:4,border:`1px solid ${on?"#2563eb":"#cbd5e1"}`,background:on?"#2563eb":"#fff",flexShrink:0}}>{on && <span style={{color:"#fff",fontSize:11,fontWeight:700,lineHeight:1}}>✓</span>}</span>);
+  const seg = (id,label)=>(<button type="button" key={id} onClick={()=>setTab(id)} style={{flex:1,border:"none",borderRadius:4,padding:"5px 10px",cursor:"pointer",font:"500 12px/16px Roboto",whiteSpace:"nowrap",background:tab===id?"#2563eb":"transparent",color:tab===id?"#fff":"#475569"}}>{label}</button>);
+  const pAll = pSel.length===F2F_PARAMS.length;
+  const togP = (k)=>setPSel(s=>s.includes(k)?s.filter(x=>x!==k):[...s,k]);
+  const disabled = result ? !pSel.length : !sources.length || (unmet && opts.length>0 && !sel.length);
+  const row = {display:"flex",alignItems:"center",gap:10,cursor:"pointer"};
+  return (
+    <div onClick={(e)=>e.stopPropagation()} style={{position:"absolute",top:"100%",right:0,marginTop:8,background:"#fff",border:"1px solid #e2e8f0",borderRadius:10,boxShadow:"0 16px 40px rgba(15,23,42,0.18)",width:340,maxWidth:"calc(100vw - 48px)",zIndex:60,cursor:"default",opacity:1}}>
+      {result && <div style={{maxHeight:380,overflowY:"auto"}}>
+        <label onClick={()=>setPSel(pAll?[]:F2F_PARAMS.map(p=>p.k))} style={{...row,padding:"12px 16px",borderBottom:"1px solid #f1f5f9",font:"500 13px/16px Roboto",color:"#2563eb"}}>{box(pAll)} Select All/Unselect All</label>
+        {Object.keys(F2F_SEC).map(sk=>(<div key={sk}>
+          <div style={{padding:"8px 16px 4px",font:"500 11px/14px Roboto",color:"#64748b",background:"#f8fafc",borderBottom:"1px solid #f1f5f9"}}>{F2F_SEC[sk]}</div>
+          {F2F_PARAMS.filter(p=>p.sec===sk).map(p=>(<label key={p.k} onClick={()=>togP(p.k)} style={{...row,justifyContent:"space-between",padding:"9px 16px",font:"400 13px/16px Roboto",color:"#334155"}}><span style={{display:"inline-flex",alignItems:"center",gap:10}}>{box(pSel.includes(p.k))} {p.label}</span><span style={{color:"#94a3b8",fontWeight:600}}>{String(pCnt[p.k]).padStart(2,"0")}</span></label>))}
+        </div>))}
+      </div>}
+      {!result && !showReasons && <React.Fragment>
+        <label onClick={()=>setSources(allSrc?[]:["ai","override"])} style={{...row,padding:"12px 16px",borderBottom:"1px solid #f1f5f9",font:"500 13px/16px Roboto",color:"#2563eb"}}>{box(allSrc)} Select All/Unselect All</label>
+        {[["ai","AI Processed"],["override","Manually Overridden"]].map(([id,l])=>(<label key={id} onClick={()=>togSrc(id)} style={{...row,justifyContent:"space-between",padding:"10px 16px",font:"400 13px/16px Roboto",color:"#334155"}}><span style={{display:"inline-flex",alignItems:"center",gap:10}}>{box(sources.includes(id))} {l}</span><span style={{color:"#94a3b8",fontWeight:600}}>{cnt(id)}</span></label>))}
+      </React.Fragment>}
+      {showReasons && (opts.length ? <React.Fragment>
+        <label onClick={()=>setPicked(allOn?[]:null)} style={{...row,padding:"12px 16px",borderBottom:"1px solid #f1f5f9",font:"500 13px/16px Roboto",color:"#2563eb"}}>{box(allOn)} Select All/Unselect All</label>
+        {opts.map(o=>(<label key={o} onClick={()=>toggle(o)} style={{...row,padding:"10px 16px",font:"400 13px/16px Roboto",color:"#334155"}}>{box(sel.includes(o))} {o}</label>))}
+      </React.Fragment> : <div style={{padding:"12px 16px",font:"400 12px/16px Roboto",color:"#94a3b8"}}>No reasons for this selection</div>)}
+      <div style={{display:"flex",justifyContent:"flex-end",padding:"10px 16px 12px"}}>
+        <button type="button" disabled={disabled} onClick={()=>onApply(result ? { status, sources:["ai","override"], reasons:[], params: pAll?[]:pSel } : { status, sources, reasons: unmet && !allOn ? sel : [] })} style={{border:"none",borderRadius:6,padding:"6px 14px",font:"500 12px/16px Roboto",cursor:disabled?"not-allowed":"pointer",background:disabled?"#cbd5e1":"#2563eb",color:"#fff"}}>Show Records</button>
+      </div>
+    </div>
+  );
+}
+function F2FStatusStrip({ counts, active, onPick, onReset, anyFilter, sourceFilter, onSourceFilter, reasonRows, result }) {
   const [openMenu, setOpenMenu] = useF(null);
   const rootRef = React.useRef(null);
   React.useEffect(()=>{ if(!openMenu) return; const h=(e)=>{ if(rootRef.current && !rootRef.current.contains(e.target)) setOpenMenu(null); }; document.addEventListener("mousedown",h); return ()=>document.removeEventListener("mousedown",h); },[openMenu]);
@@ -237,10 +551,9 @@ function F2FStatusStrip({ counts, active, onPick, onReset, anyFilter, sourceFilt
               )}
             </div>
             {s.caret && openMenu===s.id && (
-              <PBSubStatusMenu items={PB_SUBSTATUS_OPTS.map(o=>({ ...o, count:counts.sub[s.id][o.id] }))}
-                initial={sourceFilter && sourceFilter.status===s.id ? sourceFilter.sources : null}
-                onClose={()=>setOpenMenu(null)}
-                onApply={(sources)=>{ onPick(s.id); onSourceFilter(sources.length<2 ? { status:s.id, sources } : null); setOpenMenu(null); }} />
+              <F2FSubMenu result={result} status={s.id} reasonRows={reasonRows.filter(r=>f2fBizOf(r)===s.id)}
+                initial={sourceFilter && sourceFilter.status===s.id ? sourceFilter : null}
+                onApply={(f)=>{ onPick(s.id); onSourceFilter(f); setOpenMenu(null); }} />
             )}
           </div>
         );
@@ -249,20 +562,312 @@ function F2FStatusStrip({ counts, active, onPick, onReset, anyFilter, sourceFilt
   );
 }
 
-// ── Detail drawer accordion row ─────────────────────────────────
-function F2FAccordion({ title, status, open, onToggle, children }) {
-  const statusColor = status==="warn" ? "#D7A718" : status==="fail" ? "#CF1322" : "#3E9F4A";
-  const statusBg = status==="warn" ? "#FFF9EC" : status==="fail" ? "#FFF4F4" : "#EFFCEF";
+// ── Detail slider (F2F Encounter Audit Summary) ─────────────────
+function F2FStatusIcon({ status }) {
+  const bad = status!=="pass"; const c = bad ? "#E9572A" : "#3E9F4A"; const sp = bad ? "#F0642F" : "#E8A92B";
   return (
-    <div style={{border:"1px solid #d9d9d9",borderRadius:5,overflow:"hidden",width:"100%"}}>
-      <div onClick={onToggle} style={{display:"flex",alignItems:"center",gap:10,padding:"14px 17px",background:open?"#E8F3FF":"#F6F6F6",cursor:"pointer",userSelect:"none"}}>
-        <span style={{display:"inline-block",transform:open?"rotate(90deg)":"none",transition:"transform .15s",fontSize:11,color:"rgba(0,0,0,.5)"}}>▸</span>
-        <span style={{font:"500 14px/19px Roboto",color:"rgba(0,0,0,.85)"}}>{title}</span>
-        <span style={{marginLeft:"auto",display:"inline-flex",alignItems:"center",gap:6,background:statusBg,color:statusColor,borderRadius:4,padding:"3px 10px",font:"500 12px/16px Roboto"}}>
-          {status==="pass" ? "Met" : status==="warn" ? "Review" : "Not Found"}
-        </span>
+    <svg width="56" height="32" viewBox="0 0 56 32" fill="none" aria-hidden="true">
+      <circle cx="16" cy="16" r="14" fill="#fff" stroke={c} strokeWidth="1.2" opacity=".9"/>
+      {bad ? <g><path d="M16 8.5l7 12H9l7-12z" fill={c}/><rect x="15.3" y="13" width="1.4" height="4" fill="#fff"/><circle cx="16" cy="18.8" r=".8" fill="#fff"/></g>
+           : <path d="M10 16.5l4 4 8-9" stroke={c} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/>}
+      <path d="M38 5l2.6 7.4L48 15l-7.4 2.6L38 25l-2.6-7.4L28 15l7.4-2.6L38 5z" fill={sp}/>
+      <path d="M48 4l.9 2.1 2.1.9-2.1.9-.9 2.1-.9-2.1-2.1-.9 2.1-.9z" fill="#2C9CC4"/>
+    </svg>
+  );
+}
+const F2F_HP_PAGES = [
+ { n:1, blocks:[
+  {kv:[["Patient Name","HARPER, MARGARET L"],["MRN","40831927554"],["DOB","03/14/1944"]]},
+  {h:"Patient and Encounter Information"},
+  {kv:[["Patient Name","HARPER, MARGARET L"],["DOB / Age","03/14/1944 / 82 y"],["Sex","Female"],["MRN","40831927554"],["Address","1187 Willow Creek Dr, Apt 4B, Tampa, FL 33612"],["Insurance","Medicare Part A / B"]]},
+  {kv:[["Date of Face-to-Face Encounter","08/05/2026"]]},
+  {p:"Encounter Type:"},
+  {li:["[x] In-person office visit","[ ] Telehealth visit (audio/video)","[ ] Inpatient / facility encounter"]},
+  {kv:[["Encounter Performed By","Daniel R. Whitfield, MD (Physician)   NPI 1457392086 (sample)"],["Referral Source","Facility - Bayshore General Hospital, inpatient discharge 08/03/2026"],["Home Health Agency","Sunrise Home Health - Tampa Branch (THA)"],["Anticipated Start of Care","08/18/2026"]]},
+  {p:"This encounter occurred within 90 days prior to or 30 days after the start of home health care and was related to the primary reason the patient requires home health services."}]},
+ { n:2, blocks:[
+  {h:"History of Present Illness"},
+  {p:"HARPER, MARGARET L is an 82-year-old female seen in the office on 08/05/2026 for post-hospital follow-up. She was admitted to Bayshore General Hospital 07/29/2026 - 08/03/2026 for acute on chronic systolic heart failure with volume overload (weight up 11 lb over 2 weeks, 2+ pitting edema, orthopnea). She was diuresed with IV furosemide and discharged on oral furosemide 40 mg daily, carvedilol, and lisinopril."},
+  {p:"Since discharge she reports persistent exertional dyspnea after walking approximately 15 feet, fatigue, and bilateral ankle swelling. She required help from her daughter to get to today's appointment and rested twice in the hallway. She reports two near-falls at home since discharge due to lightheadedness and leg weakness."},
+  {h:"Past Medical History"},
+  {p:"Chronic systolic heart failure (EF 30-35% on echo 07/30/2026), hypertension, type 2 diabetes mellitus, atrial fibrillation (on apixaban), chronic kidney disease stage 3, osteoarthritis of both knees."},
+  {h:"Current Medications"},
+  {tbl:{head:["Medication","Dose / Frequency"],rows:[["Furosemide","40 mg PO daily"],["Carvedilol","6.25 mg PO twice daily"],["Lisinopril","5 mg PO daily"],["Apixaban","5 mg PO twice daily"],["Metformin","500 mg PO twice daily"]]}}]},
+ { n:3, blocks:[
+  {h:"Objective Findings and Diagnoses"},
+  {tbl:{head:["BP","HR","RR","SpO2","Temp","Weight"],rows:[["108/62","94 irregular","22","92% RA","97.8 F","168 lb (dry wt 157 lb)"]]}},
+  {p:"Exam: Mildly dyspneic with conversation. Bibasilar crackles. JVP elevated at 45 degrees. Irregularly irregular rhythm, S3 present. 2+ bilateral pitting edema to the mid-shin. Gait slow and unsteady, requires rolling walker and standby assistance; Timed Up and Go 31 seconds (high fall risk). Generalized lower-extremity weakness, 4-/5 bilaterally."},
+  {h:"Diagnoses Addressed at This Encounter"},
+  {tbl:{head:["ICD-10","Description","Type"],rows:[["I50.23","Acute on chronic systolic (congestive) heart failure","PRIMARY"],["I48.91","Unspecified atrial fibrillation","Secondary"],["E11.22","Type 2 DM with diabetic chronic kidney disease","Secondary"],["N18.30","Chronic kidney disease, stage 3 unspecified","Secondary"],["R26.89","Other abnormalities of gait and mobility","Secondary"],["Z91.81","History of falling","Secondary"]]}}]},
+ { n:4, blocks:[
+  {h:"Assessment - Primary Reason for Home Health"},
+  {p:"Primary reason for home health services: I50.23 - ACUTE ON CHRONIC SYSTOLIC (CONGESTIVE) HEART FAILURE."},
+  {p:"The patient is recovering from a recent hospitalization for decompensated heart failure and remains clinically unstable, with persistent volume overload, hypoxia on exertion, and an unsafe, still-evolving medication regimen. The clinical findings documented at today's face-to-face encounter, including dyspnea, bibasilar crackles, elevated JVP, S3, and 2+ edema, directly support the need for skilled nursing and therapy services in the home. This encounter was related to the primary reason the patient requires home health care."},
+  {h:"Plan"},
+  {p:"Continue current cardiac regimen. Daily weights with call parameters (gain of 3 lb in 1 day or 5 lb in 1 week). 2 g sodium diet. Refer to home health for skilled nursing and physical therapy. Follow up in office in 2 weeks, sooner if symptoms worsen."},
+  {p:"Services Ordered:"},
+  {li:["[x] Skilled Nursing (SN)","[x] Physical Therapy (PT)","[ ] Occupational Therapy (OT)","[ ] Speech-Language Pathology (ST)","[ ] Medical Social Worker (MSW)","[ ] Home Health Aide (HHA)"]}]},
+ { n:5, blocks:[
+  {h:"Homebound Status"},
+  {p:"Criterion One (patient must meet one of the following):"},
+  {li:["[x] Because of illness or injury, the patient needs the aid of supportive devices (rolling walker) and/or the assistance of another person to leave the home","[ ] The patient has a condition such that leaving the home is medically contraindicated"]},
+  {p:"The patient requires the use of a rolling walker and the physical assistance of another person to leave the home, because of severe exertional dyspnea, lower-extremity weakness, and high fall risk (two near-falls since discharge; Timed Up and Go 31 seconds)."},
+  {p:"Criterion Two (patient must meet both of the following):"},
+  {li:["[x] There exists a normal inability to leave home","[x] Leaving home requires a considerable and taxing effort"]},
+  {p:"Leaving home requires a considerable and taxing effort. The patient becomes short of breath after approximately 15 feet of walking, SpO2 falls to 92% with exertion, and she needed two rest breaks in the office hallway today. She required her daughter's assistance to attend this visit."},
+  {p:"Frequency of absences: Absences from home are infrequent, of short duration, and limited to medical appointments. She otherwise remains at home."}]},
+ { n:6, blocks:[
+  {h:"Skilled Services Required"},
+  {tbl:{head:["Discipline","Clinical Need"],rows:[["Skilled Nursing (SN)","Cardiopulmonary assessment, daily weight and symptom monitoring, medication reconciliation and teaching for the new heart failure regimen, anticoagulation and glucose management teaching, early identification of decompensation."],["Physical Therapy (PT)","Gait and balance training, lower-extremity strengthening, safe use of rolling walker, home safety evaluation, fall prevention, endurance training with cardiac precautions."]]}},
+  {p:"Skilled services ordered: SN and PT. These services are medically necessary, require the skills of a licensed professional, and are reasonable and necessary for the treatment of the patient's condition."}]},
+ { n:7, blocks:[
+  {h:"Physician Certification of Home Health Eligibility"},
+  {p:"I certify that this patient is under my care and that I, or a nurse practitioner or physician assistant working with me, had a face-to-face encounter that meets the physician face-to-face encounter requirements with this patient on the date below. The encounter with the patient was in whole, or in part, for the following medical condition, which is the primary reason for home health care: I50.23 - Acute on chronic systolic heart failure."},
+  {p:"I certify that, based on my findings, the following services are medically necessary home health services: Skilled Nursing, Physical Therapy. Further, I certify that my clinical findings support that this patient is confined to the home as described on the Homebound Status page and needs intermittent skilled nursing care and physical therapy."},
+  {p:"The undersigned provider certifies that they have reviewed and collaborated on the face-to-face encounter performed by a physician or allowed non-physician practitioner, related to the primary reason for home health services."},
+  {kv:[["Date of F2F Encounter","08/05/2026"],["Certifying Physician (Print)","Daniel R. Whitfield, MD"],["NPI","1457392086 (sample)"],["Signature of Physician","Daniel R. Whitfield, MD — Electronically signed"],["Date Signed","08/20/2026"]]}]},
+];
+const F2F_POC_PAGES = [
+ { n:1, blocks:[
+  {kv:[["Patient","HARPER, MARGARET L"],["DOB","03/14/1944"],["MRN","40831927554"]]},
+  {p:"Sunrise Home Health - Tampa Branch"},
+  {p:"5210 W Kennedy Blvd, Suite 300, Tampa, FL 33609 | Ph (813) 555-0144"},
+  {h:"Home Health Certification and Plan of Care"},
+  {h:"Patient, Provider and Diagnosis Information"},
+  {kv:[["Patient Name","HARPER, MARGARET L"],["DOB","03/14/1944"],["MRN","40831927554"],["MBI","7KD2-MX4-QR58 (sample)"],["Address","1187 Willow Creek Dr, Apt 4B, Tampa, FL 33612"],["Phone","(813) 555-0173"],["Start of Care Date","08/18/2026"],["Certification Period","08/18/2026 to 10/16/2026"],["Provider","Sunrise Home Health - Tampa Branch (THA)"],["Provider No.","10-7842 (sample)"],["Physician","Daniel R. Whitfield, MD - NPI 1457392086 (sample)"],["F2F Encounter Date","08/05/2026"]]},
+  {h:"Principal Diagnosis"},
+  {tbl:{head:["ICD-10","Description","Date"],rows:[["I50.23","Acute on chronic systolic (congestive) heart failure","08/03/2026"]]}},
+  {h:"Other Pertinent Diagnoses"},
+  {tbl:{head:["ICD-10","Description"],rows:[["I48.91","Unspecified atrial fibrillation"],["E11.22","Type 2 diabetes mellitus with diabetic chronic kidney disease"],["N18.30","Chronic kidney disease, stage 3 unspecified"],["R26.89","Other abnormalities of gait and mobility"],["Z79.01","Long term (current) use of anticoagulants"]]}}]},
+ { n:2, blocks:[
+  {h:"Functional Limitations, Activities and Homebound Status"},
+  {kv:[["Functional Limitations","Endurance; Ambulation; Transfers; Dyspnea with minimal exertion."],["Activities Permitted","Up as tolerated with front-wheeled walker; Transfer bed/chair with assistance; Exercises prescribed; Rest periods between activities."],["Mental Status","Oriented; Alert."],["Homebound Status","The patient is confined to the home."]]},
+  {p:"The patient uses a front-wheeled walker and requires the physical assistance of another person to leave home due to severe exertional dyspnea, lower-extremity weakness and an unsteady gait following recent hospitalization for decompensated heart failure."},
+  {p:"Leaving home requires a considerable and taxing effort. She becomes short of breath after about 15 feet of walking, needs a seated rest, and required the assistance of two people to enter and leave the car for her recent clinic visit."},
+  {kv:[["Frequency of absences","Absences from home are infrequent, of short duration, and limited to medical appointments. She otherwise remains at home."]]}]},
+ { n:3, blocks:[
+  {h:"Orders for Disciplines and Treatments"},
+  {tbl:{head:["Discipline","Frequency / Duration","Orders"],rows:[["Skilled Nursing (SN)","2x/wk x 3 wks, 1x/wk x 3 wks; 2 PRN visits for heart failure exacerbation","Cardiopulmonary assessment each visit including lung sounds, edema and oxygen saturation; daily weight monitoring and teaching with call parameters (gain of 3 lb in 1 day or 5 lb in 1 week); medication reconciliation and teaching for diuretic, anticoagulant and diabetic regimen; 2 g sodium diet teaching; notify physician of weight gain, increased dyspnea, new edema, bleeding or heart rate above 110."],["Physical Therapy (PT)","2x/wk x 4 wks, 1x/wk x 4 wks","Evaluate and treat; therapeutic exercise for lower-extremity strengthening and endurance with exertional vital sign monitoring; transfer and gait training with front-wheeled walker; balance training; energy conservation techniques; home safety evaluation and fall prevention."]]}}]},
+ { n:4, blocks:[
+  {h:"Goals, Rehabilitation Potential and Discharge Plan"},
+  {p:"Goals"},
+  {li:["1. Patient will verbalize and demonstrate daily weights and heart failure symptom reporting within 2 weeks.","2. Patient will remain free of heart failure exacerbation and hospital readmission during the certification period.","3. Patient will state the purpose, dose and schedule of each cardiac, anticoagulant and diabetic medication within 2 weeks.","4. Patient will transfer bed to chair with supervision within 3 weeks.","5. Patient will ambulate 100 feet with front-wheeled walker and supervision, with oxygen saturation of 92% or higher, within 6 weeks."]},
+  {kv:[["Rehabilitation Potential","Fair to good for stated goals"],["Prognosis","Fair"],["DME and Supplies","Front-wheeled walker, digital bathroom scale, pulse oximeter, blood pressure cuff, shower chair"],["Safety Measures","Fall precautions, anticoagulant bleeding precautions, energy conservation, clear pathways, emergency plan"],["Nutritional Requirements","2 g sodium cardiac diet, consistent carbohydrate diabetic diet, fluid guidance per physician"],["Discharge Plan","Discharge to self-care with caregiver support when goals are met and the patient is stable at home, with cardiology and primary care follow-up."]]}]},
+ { n:5, blocks:[
+  {h:"Physician Certification and Signature"},
+  {p:"I certify that this patient is confined to the home and needs intermittent skilled care, as ordered above (Skilled Nursing, Physical Therapy). The patient is under my care, and I have authorized the services on this plan of care and will periodically review the plan. Certification period: 08/18/2026 to 10/16/2026."},
+  {kv:[["Physician (Print)","Daniel R. Whitfield, MD"],["NPI","1457392086 (sample)"],["Physician Signature","Daniel R. Whitfield, MD - Electronically signed"],["Date Signed","08/20/2026"]]}]},
+];
+const F2F_HP_CARDS = [
+ { k:"timely", failK:1, title:"Timely Encounter", sub:"08/05/2026 | Performed within 90/30 day timeframe", status:"pass", fields:[
+  { id:"visitDate", title:"F2F Visit Date", value:"08/05/2026", sources:[1,7], hl:[{p:1,t:"08/05/2026"},{p:7,t:"08/05/2026"}] },
+  { id:"w9030", title:"Performed within 90/30 Day Timeframe", value:"YES", sources:[1], hl:[{p:1,t:"This encounter occurred within 90 days prior to or 30 days after the start of home health care"}] }]},
+ { k:"eligible", failK:1, title:"Eligible Practitioners", sub:"Daniel R. Whitfield, MD | MD", status:"pass", fields:[
+  { id:"by", title:"F2F Performed By", value:"Daniel R. Whitfield, MD", sources:[1,7], hl:[{p:1,t:"Daniel R. Whitfield, MD"},{p:7,t:"Daniel R. Whitfield, MD"}] },
+  { id:"ptype", title:"Provider Type", value:"MD", sources:[1,7], hl:[{p:1,t:"(Physician)"},{p:7,t:"Daniel R. Whitfield, MD"}] },
+  { id:"cosign", title:"Inpatient Facility Note Co-signed by MD", value:"NOT_APPLICABLE", sources:[1], hl:[{p:1,t:"Inpatient / facility encounter"}] }]},
+ { k:"primary", failK:1, title:"Primary HH Reason", sub:"I50.23 - ACUTE ON CHRONIC SYSTOLIC (CONGESTIVE) HEART FAILURE", status:"pass", fields:[
+  { id:"dx", title:"Primary Reason for Home Health", value:"I50.23 - ACUTE ON CHRONIC SYSTOLIC (CONGESTIVE) HEART FAILURE", sources:[3,4,7], hl:[{p:3,t:"I50.23"},{p:4,t:"I50.23 - ACUTE ON CHRONIC SYSTOLIC (CONGESTIVE) HEART FAILURE"},{p:7,t:"I50.23 - Acute on chronic systolic heart failure"}] },
+  { id:"focus", title:"F2F Supports Primary Focus of Care", value:"Cardiovascular - ACUTE ON CHRONIC SYSTOLIC (CONGESTIVE) HEART FAILURE - Supported by dyspnea, bibasilar crackles, elevated JVP, S3, 2+ edema, SpO2 92%.", sources:[2,3,4], hl:[{p:2,t:"2+ pitting edema"},{p:3,t:"Bibasilar crackles. JVP elevated at 45 degrees."},{p:3,t:"S3 present"},{p:3,t:"92% RA"},{p:4,t:"dyspnea, bibasilar crackles, elevated JVP, S3, and 2+ edema"}] },
+  { id:"related", title:"Visit Related to Primary Reason", value:"YES", sources:[1,4], hl:[{p:1,t:"related to the primary reason the patient requires home health services"},{p:4,t:"This encounter was related to the primary reason the patient requires home health care."}] }]},
+ { k:"homebound", title:"HomeBound", sub:"Patient uses a rolling walker and requires the physical assistance of another person to leave home", status:"pass", fields:[
+  { id:"hb", title:"Homebound Reason", value:"PATIENT USES A ROLLING WALKER AND REQUIRES THE PHYSICAL ASSISTANCE OF ANOTHER PERSON TO LEAVE HOME DUE TO SEVERE EXERTIONAL DYSPNEA, LOWER-EXTREMITY WEAKNESS, AND HIGH FALL RISK (TUG 31 SECONDS, TWO NEAR-FALLS SINCE DISCHARGE). LEAVING HOME REQUIRES CONSIDERABLE AND TAXING EFFORT: DYSPNEA AFTER ABOUT 15 FEET, SPO2 92% WITH EXERTION, TWO REST BREAKS IN THE OFFICE HALLWAY. ABSENCES FROM HOME ARE INFREQUENT, OF SHORT DURATION, AND LIMITED TO MEDICAL APPOINTMENTS.", sources:[3,5], hl:[{p:3,t:"Gait slow and unsteady, requires rolling walker and standby assistance; Timed Up and Go 31 seconds (high fall risk)."},{p:5,t:"The patient requires the use of a rolling walker and the physical assistance of another person to leave the home"},{p:5,t:"Leaving home requires a considerable and taxing effort. The patient becomes short of breath after approximately 15 feet of walking"},{p:5,t:"Absences from home are infrequent, of short duration, and limited to medical appointments."}] }]},
+ { k:"skilled", failK:1, title:"Skilled Services Need", sub:"SN, PT | Cardiopulmonary assessment, gait and balance training", status:"pass", fields:[
+  { id:"sn", title:"Skilled Services Ordered — SN", value:"SN", sources:[4,6,7], hl:[{p:4,t:"Skilled Nursing (SN)"},{p:6,t:"Skilled Nursing (SN)"},{p:7,t:"Skilled Nursing"}] },
+  { id:"pt", title:"Skilled Services Ordered — PT", value:"PT", sources:[4,6,7], hl:[{p:4,t:"Physical Therapy (PT)"},{p:6,t:"Physical Therapy (PT)"},{p:7,t:"Physical Therapy"}] }]},
+ { k:"docs", failK:1, title:"Documentation & Signature", sub:"Electronically signed 08/20/2026 | MD | Attestation present", status:"pass", fields:[
+  { id:"pocattest", title:"Verify F2F attestation statement on Plan Of Care", value:"I certify that this patient is confined to his/her home and needs intermittent skilled nursing care, physical therapy and/or speech therapy or continues to need occupational therapy. This patient is under my care, and I have authorized the services on this plan of care and will periodically review the plan. I further certify that this patient had a Face-to-Face Encounter performed by a physician or allowed non-physician practitioner that was related to the primary reason the patient requires Home Health services on 09/11/2026.", sources:[7], hl:[{p:7,t:"Face-to-Face Encounter"}] },
+  { id:"pocalign", title:"Plan of Care Certification Date Alignment", value:"YES", sources:[7], hl:[{p:7,t:"08/05/2026"}] },
+  { id:"certdate", title:"Certification Date Check", value:"F2F encounter Date: 08/05/2026", sources:[1,7], hl:[{p:1,t:"08/05/2026"},{p:7,t:"08/05/2026"}] },
+  { id:"attest", title:"Attestation Statement Check", value:"The undersigned provider certifies that they have reviewed and collaborated on the face-to-face encounter performed by a physician or allowed non-physician practitioner, related to the primary reason for home health services.", sources:[7], hl:[{p:7,t:"The undersigned provider certifies that they have reviewed and collaborated on the face-to-face encounter performed by a physician or allowed non-physician practitioner, related to the primary reason for home health services."}] },
+  { id:"signed", title:"Certification Statement Signed and Dated", value:"Electronically signed 08/20/2026", sources:[7], hl:[{p:7,t:"Electronically signed"},{p:7,t:"08/20/2026"}] },
+  { id:"match", title:"F2F Encounter Matches Certifying Physician", value:"YES", sources:[1,7], hl:[{p:1,t:"Daniel R. Whitfield, MD"},{p:7,t:"Daniel R. Whitfield, MD"}] },
+  { id:"tele", title:"Telehealth Visit Proof", value:"NOT_APPLICABLE", sources:[1], hl:[{p:1,t:"Telehealth visit (audio/video)"}] },
+  { id:"surg", title:"Surgical Note Supporting Encounter", value:"NOT_APPLICABLE", sources:[2], hl:[{p:2,t:"post-hospital follow-up"}] },
+  { id:"sigtype", title:"Visit Note Signed by Physician Type", value:"MD", sources:[1,7], hl:[{p:1,t:"(Physician)"},{p:7,t:"Daniel R. Whitfield, MD"}] }]},
+];
+const f2fEsc = (t)=>t.split("").map(ch=>"\\^$.*+?()[]{}|/".indexOf(ch)>=0 ? "\\"+ch : ch).join("");
+function F2FHL({ text, terms }) {
+  const ts = (terms||[]).map(x=>x.t).filter(Boolean).sort((p,q)=>q.length-p.length);
+  if (!ts.length) return text;
+  const re = new RegExp("("+ts.map(f2fEsc).join("|")+")","gi");
+  return text.split(re).map((seg,i)=> i%2 ? <mark key={i} style={{background:"#FFE58F",boxShadow:"0 0 0 2px #FFD666",borderRadius:2,color:"inherit",padding:0}}>{seg}</mark> : seg);
+}
+function F2FSourceViewer({ pages, name, mrn, terms, docName, wide, thumbsOpen }) {
+  const [z,setZ] = useF(wide?100:78); const [cur,setCur] = useF(1); const [rot,setRot] = useF(0); const [thumbs,setThumbs] = useF(thumbsOpen!==false);
+  const ref = React.useRef(null);
+  const total = pages.length;
+  const go = (n)=>{ n=Math.max(1,Math.min(total,n)); const el = ref.current && ref.current.querySelector('[data-f2f-page="'+n+'"]'); if(el && ref.current) ref.current.scrollTo({ top:Math.max(0, el.parentElement.offsetTop-14), behavior:"smooth" }); setCur(n); };
+  const onScroll = ()=>{ const c=ref.current; if(!c) return; let best=1; c.querySelectorAll("[data-pgwrap]").forEach(w=>{ if(w.offsetTop-c.scrollTop-80 <= 0) best=+w.getAttribute("data-pgwrap"); }); if(best!==cur) setCur(best); };
+  const ic = {width:32,height:32,border:"none",background:"transparent",color:"#fff",cursor:"pointer",borderRadius:4,display:"inline-flex",alignItems:"center",justifyContent:"center",padding:0};
+  const sep = <span style={{width:1,height:24,background:"rgba(255,255,255,.2)",margin:"0 8px"}} />;
+  const W = 794;
+  return (
+    <div style={{flex:1,minHeight:0,minWidth:0,display:"flex",flexDirection:"column",background:"#525659",borderRadius:2,overflow:"hidden",boxShadow:"-4px -4px 10px 3px rgba(0,0,0,.03), 4px 4px 10px 3px rgba(0,0,0,.03)"}}>
+      <div style={{height:48,flexShrink:0,background:"#323639",display:"flex",alignItems:"center",padding:"0 12px",color:"#fff",font:"400 14px/18px Roboto",gap:2,boxShadow:"0 1px 4px rgba(0,0,0,.4)",zIndex:2}}>
+        <button type="button" title="Toggle thumbnails" onClick={()=>setThumbs(t=>!t)} style={ic}><svg width="20" height="20" viewBox="0 0 24 24" fill="#fff"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg></button>
+        <span style={{font:"500 15px/18px Roboto",margin:"0 12px 0 8px",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:220}}>{docName}</span>
+        <span style={{flex:1}} />
+        <input value={cur} onChange={e=>{ const n=parseInt(e.target.value,10); if(n) go(n); }} style={{width:34,height:26,background:"#161616",color:"#fff",border:"none",borderRadius:2,textAlign:"center",font:"400 14px/18px Roboto"}} />
+        <span style={{margin:"0 4px 0 6px",color:"rgba(255,255,255,.7)"}}>/ {total}</span>
+        {sep}
+        <button type="button" title="Zoom out" onClick={()=>setZ(v=>Math.max(30,v-10))} style={ic}><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M5 11h14v2H5z"/></svg></button>
+        <span style={{minWidth:52,height:26,background:"#161616",borderRadius:2,textAlign:"center",font:"400 14px/26px Roboto"}}>{z}%</span>
+        <button type="button" title="Zoom in" onClick={()=>setZ(v=>Math.min(200,v+10))} style={ic}><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg></button>
+        {sep}
+        <button type="button" title="Fit to page" onClick={()=>setZ(wide?100:78)} style={ic}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2"><rect x="6" y="3" width="12" height="18" rx="1"/><path d="M3 8V3h5M21 8V3h-5M3 16v5h5M21 16v5h-5" strokeLinecap="round"/></svg></button>
+        <button type="button" title="Rotate" onClick={()=>setRot(r=>(r+90)%360)} style={ic}><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M15.55 5.55L11 1v3.07a8 8 0 0 0 0 15.86v-2.02a6 6 0 0 1 0-11.82V10l4.55-4.45zM19.93 11a7.9 7.9 0 0 0-1.62-3.89l-1.42 1.42A5.93 5.93 0 0 1 17.91 11h2.02zM13 17.9v2.02a7.92 7.92 0 0 0 3.9-1.61l-1.44-1.44A5.87 5.87 0 0 1 13 17.9zm3.89-2.42l1.42 1.41A7.9 7.9 0 0 0 19.93 13h-2.02a5.9 5.9 0 0 1-1.02 2.48z"/></svg></button>
+        {sep}
+        <button type="button" title="Download" style={ic}><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg></button>
+        <button type="button" title="Print" style={ic}><svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z"/></svg></button>
       </div>
-      {open && <div style={{padding:"20px 17px",background:"#fff"}}>{children}</div>}
+      <div style={{flex:1,minHeight:0,display:"flex"}}>
+        {thumbs && <div className="ws-scrollbody" style={{width:150,flexShrink:0,background:"#2b2b2b",overflowY:"auto",padding:"14px 0",display:"flex",flexDirection:"column",alignItems:"center",gap:14}}>
+          {pages.map(pg=>(<div key={pg.n} onClick={()=>go(pg.n)} style={{cursor:"pointer",display:"flex",flexDirection:"column",alignItems:"center",gap:4}}>
+            <div style={{width:112,height:Math.round(112*1.294),overflow:"hidden",background:"#fff",outline:cur===pg.n?"3px solid #8ab4f8":"1px solid #555",pointerEvents:"none"}}><div style={{width:W,zoom:112/W,transformOrigin:"top left"}}><F2FHarperPage pg={pg} annotate={false} name={name} mrn={mrn} terms={[]} /></div></div>
+            <span style={{color:cur===pg.n?"#8ab4f8":"#ddd",font:"400 12px/14px Roboto"}}>{pg.n}</span>
+          </div>))}
+        </div>}
+        <div ref={ref} onScroll={onScroll} className="ws-scrollbody" style={{flex:1,minWidth:0,overflow:"auto",padding:"14px 0",display:"flex",flexDirection:"column",alignItems:"center",gap:14}}>
+          {pages.map(pg=>(<div key={pg.n} data-pgwrap={pg.n} style={{flexShrink:0,boxShadow:"0 2px 10px rgba(0,0,0,.5)",background:"#fff",width:W*z/100*(rot%180?1.294:1),height:rot%180?W*z/100:undefined,overflow:rot%180?"hidden":undefined}}>
+            <div style={{width:W,zoom:z/100,transform:rot?"rotate("+rot+"deg)":undefined,transformOrigin:"center"}}><F2FHarperPage pg={pg} annotate={false} name={name} mrn={mrn} terms={terms||[]} /></div>
+          </div>))}
+        </div>
+      </div>
+    </div>
+  );
+}
+function F2FMdPage({ pg, terms, name, mrn, annotate }) {
+  const T = (t)=><F2FHL text={t} terms={terms} />;
+  const mono = {font:"400 13px/21px 'Roboto Mono', ui-monospace, Menlo, Consolas, monospace",color:"#1f2937"};
+  const dim = {color:"#94a3b8"};
+  const L = []; // [kind, node]
+  const push = (node, kind)=>L.push({ node, kind });
+  push(<span style={dim}>{"<!-- f2f-md · page "+pg.n+" of 7 -->"}</span>);
+  if (pg.n===1) { push(<b style={{color:"#0f172a"}}># Face-to-Face Encounter Note and Home Health Certification</b>); push(<span style={dim}>Bayshore Internal Medicine Associates</span>); push(""); }
+  pg.blocks.forEach(b=>{
+    if (b.h) { push(""); push(<b style={{color:"#0f172a"}}>{"## "}{b.h}</b>); }
+    else if (b.p) { push(T(b.p)); push(""); }
+    else if (b.kv) { b.kv.forEach(([k,v])=>push(<span><b>{"**"+k+":**"}</b>{" "}{T(v)}</span>)); push(""); }
+    else if (b.li) { b.li.forEach(t=>push(<span><span style={dim}>{"- "}</span>{t.slice(0,3)}{" "}{T(t.slice(4))}</span>)); push(""); }
+    else if (b.tbl) { push(<span style={dim}>{"| "+b.tbl.head.join(" | ")+" |"}</span>); push(<span style={dim}>{"| "+b.tbl.head.map(()=>"---").join(" | ")+" |"}</span>); b.tbl.rows.forEach(r=>push(<span><span style={dim}>{"| "}</span>{r.map((c,i)=><React.Fragment key={i}>{i>0&&<span style={dim}>{" | "}</span>}{T(c)}</React.Fragment>)}<span style={dim}>{" |"}</span></span>)); push(""); }
+  });
+  return (
+    <div data-f2f-page={pg.n} style={{flexShrink:0,width:"100%",boxSizing:"border-box",minHeight:420,background:"#fff",border:"1px solid #e2e8f0",borderRadius:4,padding:"14px 18px 16px 0",...mono}}>
+      {L.map((l,i)=>(<div key={i} style={{display:"flex",gap:14}}><span style={{width:44,textAlign:"right",color:"#cbd5e1",userSelect:"none",flexShrink:0}}>{i+1}</span><div style={{flex:1,minWidth:0,whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{l.node||"\u00A0"}</div></div>))}
+    </div>
+  );
+}
+function F2FHarperPage({ pg, terms, name, mrn, annotate }) {
+  const T = (t)=><F2FHL text={t} terms={terms} />;
+  const base = {font:"400 12px/17px Roboto",color:"#2a2f36"};
+  let ln = 0;
+  const N = ()=> annotate ? <span style={{width:20,textAlign:"right",font:"700 10px/17px Roboto",color:"#1d5fb8",flexShrink:0,userSelect:"none"}}>{++ln}</span> : null;
+  const Row = ({children,style})=> annotate ? <div style={{display:"flex",gap:10,...style}}>{N()}<div style={{flex:1,minWidth:0}}>{children}</div></div> : <div style={style}>{children}</div>;
+  return (
+    <div data-f2f-page={pg.n} style={{flexShrink:0,width:"100%",boxSizing:"border-box",minHeight:560,background:"#fff",boxShadow:"-4px -4px 10px 3px rgba(0,0,0,.03), 4px 4px 10px 3px rgba(0,0,0,.03)",padding:"26px 34px 20px 24px",display:"flex",flexDirection:"column",gap:9,...base}}>
+      <div style={{textAlign:"center",borderBottom:"1px solid #cfd5dc",paddingBottom:8}}>
+        <div style={{font:"700 14px/18px Roboto"}}>Bayshore Internal Medicine Associates</div>
+        <div style={{font:"700 12px/16px Roboto"}}>Face-to-Face Encounter Note and Home Health Certification</div>
+        <div style={{font:"400 11px/14px Roboto",color:"#64748b"}}>Page {pg.n} of 7</div>
+      </div>
+      {pg.n>1 && pg.n<7 && <Row style={{font:"400 11px/14px Roboto",color:"#475569"}}>Patient Name <b>{name}</b> &nbsp; MRN <b>{mrn}</b> &nbsp; DOB <b>03/14/1944</b></Row>}
+      {pg.blocks.map((b,i)=>{
+        if (b.h) return <Row key={i} style={{marginTop:6}}><div style={{font:"700 12px/16px Roboto",letterSpacing:".06em",textTransform:"uppercase",borderBottom:"1.5px solid #334155",paddingBottom:3}}>{b.h}</div></Row>;
+        if (b.p) return <Row key={i}>{T(b.p)}</Row>;
+        if (b.kv) return <div key={i} style={{display:"flex",flexDirection:"column",gap:3}}>{b.kv.map(([k,v],j)=><Row key={j}><b style={{fontWeight:600}}>{k}</b> &nbsp; {T(v)}</Row>)}</div>;
+        if (b.li) return <div key={i} style={{display:"flex",flexDirection:"column",gap:3}}>{b.li.map((t,j)=>{ const on=t.indexOf("[x]")===0; return <Row key={j}><div style={{display:"flex",gap:8}}><span style={{width:11,height:11,border:"1px solid #64748b",flexShrink:0,marginTop:3,display:"inline-flex",alignItems:"center",justifyContent:"center",fontSize:9,lineHeight:1,background:on?"#334155":"#fff",color:"#fff"}}>{on?"✓":""}</span><span>{T(t.slice(4))}</span></div></Row>; })}</div>;
+        if (b.tbl) return <table key={i} style={{borderCollapse:"collapse",width:"100%"}}><thead><tr>{annotate && <th style={{width:30,border:"none"}}></th>}{b.tbl.head.map((h,j)=><th key={j} style={{border:"1px solid #cfd5dc",background:"#f1f3f6",textAlign:"left",padding:"4px 6px",font:"600 11px/14px Roboto"}}>{h}</th>)}</tr></thead><tbody>{b.tbl.rows.map((r,j)=><tr key={j}>{annotate && <td style={{border:"none",verticalAlign:"top",paddingRight:10}}>{N()}</td>}{r.map((c,k)=><td key={k} style={{border:"1px solid #cfd5dc",padding:"4px 6px",verticalAlign:"top"}}>{T(c)}</td>)}</tr>)}</tbody></table>;
+        return null;
+      })}
+      <div style={{marginTop:"auto",paddingTop:10,font:"400 10px/13px Roboto",color:"#94a3b8",display:"flex",justifyContent:"space-between"}}><span>FORM F2F-100 – Bayshore Internal Medicine Associates © 2024</span><span>Rev 03/2025 · FICTIONAL MOCK DATA</span></div>
+    </div>
+  );
+}
+
+function F2FAccordion({ title, sub, status, open, onToggle, fields, activeId, onSource, onAnnotate, annotId, row }) {
+  const [editId, setEditId] = useF(null);
+  const [noRef, setNoRef] = useF(false);
+  const [ov, setOv] = useF(""); const [ovOpen, setOvOpen] = useF(false);
+  const [note, setNote] = useF("");
+  const [srcOpen, setSrcOpen] = useF(false);
+  const bad0 = status!=="pass";
+  const warn = <PBMatchPill value="Unmet" />;
+  const chk = <PBMatchPill value="Met" />;
+  const edit = <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M12.5 9v4.5a1 1 0 0 1-1 1h-8a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1H7" stroke="#007AFF" strokeWidth="1.3" strokeLinecap="round"/><path d="M12.8 1.8l1.6 1.6-6 6L6.6 9.8l.4-1.8 5.8-6.2z" fill="#007AFF"/></svg>;
+  const ef = editId ? fields.find(f=>f.id===editId) : null;
+  const pages = (f)=>f.sources;
+  const total = new Set(fields.reduce((a,f)=>a.concat(f.sources),[])).size;
+  const closeEdit = ()=>{ setEditId(null); setNoRef(false); setOv(""); setOvOpen(false); setNote(""); };
+  const bar = (f)=>{ const bad=!f.value; return (
+    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,minHeight:40,padding:"8px 16px",background:activeId===f.id?"#FFF3C4":"#f0f0f0"}}>
+      <span style={{font:"400 14px/20px Roboto",color:bad?"#E00000":"#222"}}>{f.title}</span>
+      <span style={{display:"inline-flex",flexShrink:0}}>{bad?warn:chk}</span>
+    </div>); };
+  return (
+    <div style={{borderRadius:5,overflow:"hidden",boxShadow:"inset 0 0 0 1px #d9d9d9",width:"100%",boxSizing:"border-box",flexShrink:0,background:"#fff"}}>
+      <div onClick={onToggle} role="button" aria-expanded={open} style={{display:"flex",alignItems:"center",gap:12,height:open?69:75,padding:"0 17px",cursor:"pointer",userSelect:"none",boxSizing:"border-box",background:open&&bad0?"#e8f3ff":"#f6f6f6",borderBottom:open?"1px solid #e3e3e3":"none"}}>
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style={{transform:open?"rotate(90deg)":"none",transition:"transform .15s",flexShrink:0}}><path d="M4 1.5L8.5 6 4 10.5" stroke="rgba(0,0,0,.65)" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"/></svg>
+        <div style={{flex:1,minWidth:0}}>
+          <div style={{font:"500 16px/22px Roboto",color:"rgba(0,0,0,.85)"}}>{title}</div>
+          {!open && <div style={{font:"400 14px/20px Roboto",color:"rgba(0,0,0,.65)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{sub}</div>}
+        </div>
+        <PBMatchPill value={bad0?"Unmet":"Met"} />
+      </div>
+      {open && !ef && <div>
+        <div style={{padding:"24px 34px 24px",display:"flex",flexDirection:"column",gap:24}}>
+          {fields.map(f=>(
+            <div key={f.id} style={{border:"1px solid #d9d9d9",borderRadius:4,overflow:"hidden",background:"#fff"}}>
+              {bar(f)}
+              <div style={{display:"flex",alignItems:"flex-start",gap:12,padding:"12px 16px"}}>
+                <span role="button" title="Edit" onClick={()=>setEditId(f.id)} style={{cursor:"pointer",display:"inline-flex",marginTop:3,flexShrink:0}}>{edit}</span>
+                <span onClick={()=>f.sources.length && onSource(f,f.sources[0])} style={{font:"400 14px/20px Roboto",color:"#777",cursor:f.sources.length?"pointer":"default",minWidth:0,overflowWrap:"anywhere"}}>{f.value || "No Reason Found"}</span>
+              </div>
+              <div style={{display:"flex",alignItems:"center",gap:8,flexWrap:"wrap",padding:"8px 16px",background:"#f3f4f6",borderTop:"1px solid #e6e8eb"}}>
+                <span style={{font:"500 12px/18px Roboto",color:"#64748b"}}>Sources ({f.sources.length})</span>
+                {f.sources.length===0 && <span style={{font:"400 12px/18px Roboto",color:"#94a3b8"}}>No sources linked</span>}
+                {f.sources.map(p=>(<button key={p} type="button" onClick={()=>onSource(f,p)} style={{border:"1px solid "+(activeId===f.id?"#007AFF":"#d9d9d9"),background:activeId===f.id?"#ECF5FF":"#fff",color:"#007AFF",borderRadius:4,padding:"1px 8px",font:"400 12px/18px Roboto",cursor:"pointer"}}>f2f-md · Page {p}</button>))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>}
+      {open && ef && <div style={{padding:"24px 34px"}}>
+        <div style={{border:"1px solid #d9d9d9",borderRadius:4,overflow:"hidden"}}>
+          {bar(ef)}
+          <div style={{padding:"16px 20px 20px",display:"flex",flexDirection:"column",gap:14}}>
+            <span style={{font:"400 14px/22px Roboto",color:"#5e5e5e"}}>Annotate References</span>
+            <div style={{background:"#f8f8f8",border:"1px solid #d9d9d9",padding:"10px 40px 10px 14px",position:"relative"}}>
+              <div style={{font:"400 14px/20px Roboto",color:"#333",marginBottom:4}}>{ef.value || "No Information Available."}</div>
+              <div style={{font:"400 14px/20px Roboto",color:"#333"}}>Reference : {ef.sources.length ? ef.sources.map((p,i)=><span key={p}>{i?", ":""}<a onClick={()=>onSource(ef,p)} style={{color:"#007AFF",fontWeight:500,textDecoration:"underline",cursor:"pointer"}}>Page {p}</a></span>) : <a onClick={()=>onAnnotate(ef)} style={{color:"#007AFF",fontWeight:500,textDecoration:"underline",cursor:"pointer"}}>Click document to annotate reference</a>}</div>
+              <span role="button" title="Annotate reference in document" onClick={()=>onAnnotate(ef)} style={{position:"absolute",right:8,top:6,cursor:"pointer",display:"inline-flex",padding:4,borderRadius:4,background:annotId===ef.id?"#D6E9FF":"transparent"}}>{edit}</span>
+            </div>
+            <label style={{display:"flex",alignItems:"center",gap:10,cursor:"pointer",font:"400 14px/22px Roboto",color:"#333"}}>
+              <input type="checkbox" checked={noRef} onChange={e=>setNoRef(e.target.checked)} style={{width:16,height:16,accentColor:"#007AFF",margin:0}} /> No Reference to Annotate
+            </label>
+            <div style={{height:1,background:"#e3e3e3",margin:"0 -20px"}} />
+            <div style={{display:"flex",alignItems:"center",gap:8,font:"400 14px/22px Roboto",color:"#5e5e5e"}}>
+              <span>Manual Status Override :</span>
+              <div style={{position:"relative"}}>
+                <button type="button" onClick={()=>setOvOpen(v=>!v)} style={{display:"inline-flex",alignItems:"center",gap:10,border:"none",background:"transparent",padding:0,color:"#007AFF",font:"400 16px/24px Roboto",cursor:"pointer"}}>{ov==="Met"?"Requirement Met":ov==="Unmet"?"Requirement Unmet":"Select Status"}<svg width="14" height="14" viewBox="0 0 24 24" fill="none" style={{transform:ovOpen?"rotate(180deg)":"none"}}><path d="M5 9l7 7 7-7" stroke="#007AFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
+                {ovOpen && <React.Fragment>
+                  <div onClick={()=>setOvOpen(false)} style={{position:"fixed",inset:0,zIndex:9}} />
+                  <div style={{position:"absolute",left:0,top:"calc(100% + 8px)",zIndex:10,width:292,background:"#fff",borderRadius:6,boxShadow:"0 4px 14px rgba(0,0,0,.14)",border:"1px solid #f0f0f0",padding:"4px 14px"}}>
+                    <div onClick={()=>{ setOv("Met"); setOvOpen(false); }} style={{display:"flex",alignItems:"center",gap:10,height:40,cursor:"pointer",font:"400 16px/24px Roboto",color:"#5e5e5e",borderBottom:"1px solid #e8e8e8"}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 12.5l5 5L20 6.5" stroke="#3E9F4A" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>Requirement Met</div>
+                    <div onClick={()=>{ setOv("Unmet"); setOvOpen(false); }} style={{display:"flex",alignItems:"center",gap:10,height:40,cursor:"pointer",font:"400 16px/24px Roboto",color:"#5e5e5e"}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3.5L2.8 19.5h18.4L12 3.5z" stroke="#E9572A" strokeWidth="1.8" strokeLinejoin="round"/><path d="M12 10v4.5" stroke="#E9572A" strokeWidth="1.8" strokeLinecap="round"/><circle cx="12" cy="17" r="1.1" fill="#E9572A"/></svg>Requirement Unmet</div>
+                  </div>
+                </React.Fragment>}
+              </div>
+            </div>
+            <div style={{font:"500 14px/22px Roboto",color:"#000"}}>Auditor Notes</div>
+            <textarea value={note} onChange={e=>setNote(e.target.value)} placeholder="Enter Notes" style={{width:"100%",boxSizing:"border-box",minHeight:76,resize:"vertical",border:"1px solid #8FB4D9",borderRadius:2,padding:"8px 10px",font:"400 14px/20px Roboto",color:"#333",outline:"none"}} />
+            <div style={{display:"flex",justifyContent:"flex-end",alignItems:"center",gap:14}}>
+              <span onClick={closeEdit} style={{font:"400 14px/22px Roboto",color:"#929599",cursor:"pointer"}}>Cancel</span>
+              <button type="button" onClick={()=>{ if (ov) f2fSetOv(row, ov==="Met" ? "Met" : "Not Met"); closeEdit(); }} style={{border:"none",borderRadius:12,background:"#1677FF",color:"#fff",font:"400 14px/22px Roboto",padding:"2px 18px",cursor:"pointer"}}>Save Changes</button>
+            </div>
+          </div>
+        </div>
+      </div>}
     </div>
   );
 }
@@ -277,105 +882,377 @@ function HomeboundCriterion({ label, met }) {
 }
 
 function F2FDetailDrawer({ row, onClose }) {
-  const r = row || {};
-  const [open, setOpen] = useF({ timely:false, eligible:false, primary:false, homebound:true, skilled:false, docs:false, log:false });
+  useF2FOv();
+  const r = f2fEff(row || {});
+  const [open, setOpen] = useF({ homebound:true });
+  const [tab, setTab] = useF(row && row.harper ? "F2F Encounter Note" : "Discharge Summary");
+  const [q, setQ] = useF("");
   const toggle = (k)=>setOpen(o=>({...o,[k]:!o[k]}));
-  const homeboundFail = r.req !== "Met";
+  const fail = r.req !== "Met";
+  const date = (r.auditDate||"06/06/25")+"-"+(r.trigger||"Pre-Bill");
+  const first = (r.name||"Patient");
+  const txt = {font:"400 14px/20px Roboto",color:"#3A424A"};
+  const lnk = {color:"#007AFF",cursor:"pointer",font:"400 16px/24px Roboto"};
+  const chip = {border:"1px solid #ececec",background:"#fff",borderRadius:3,padding:"10px 16px",font:"500 20px/24px Roboto",color:"rgba(0,0,0,.75)",whiteSpace:"nowrap"};
+  const hp = !!r.harper; const fk = f2fFailKeys(r);
+  const fb = (id,t,v)=>({ id, title:t, value:v, sources:[], hl:[] });
+  const cards = hp ? F2F_HP_CARDS : [
+    { k:"timely", failK:1, title:"Timely Encounter", sub:(r.encounter||"07/15/25")+" | Performed within 90/30 day timeframe", status:"pass", fields:[fb("a","Timely Encounter (90/30)",(r.encounter||"07/15/25")+" | Performed within 90/30 day timeframe")] },
+    { k:"eligible", failK:1, title:"Eligible Practitioners", sub:"Dr. John Smith | MD", status:"pass", fields:[fb("a","Eligible Practitioner","Dr. John Smith | MD")] },
+    { k:"primary", failK:1, title:"Primary HH Reason", sub:"I44.0: Chronic obstructive pulmonary disease with acute lower respiratory infection", status:"pass", fields:[fb("a","Primary HH Reason","I44.0: Chronic obstructive pulmonary disease with acute lower respiratory infection")] },
+    { k:"homebound", title:"HomeBound", sub:fail&&fk.includes("homebound")?"No Reason Found":"Considerable and taxing effort required to leave home", status:fail&&fk.includes("homebound")?"fail":"pass", fields:[fb("a","Homebound Reason",fail&&fk.includes("homebound")?null:"Considerable and taxing effort required to leave home")] },
+    { k:"skilled", failK:1, title:"Skilled Services Need", sub:"Skilled nursing 2x/week | Respiratory assessment and management", status:"pass", fields:[fb("a","Skilled Services Need","Skilled nursing 2x/week | Respiratory assessment and management")] },
+    { k:"docs", failK:1, title:"Documentation & Signature", sub:"Clinic | Signed by MD | Initial | Need for skilled services", status:"pass", fields:[fb("pocattest","Verify F2F attestation statement on Plan Of Care","I certify that this patient is confined to his/her home and needs intermittent skilled nursing care, physical therapy and/or speech therapy or continues to need occupational therapy. This patient is under my care, and I have authorized the services on this plan of care and will periodically review the plan. I further certify that this patient had a Face-to-Face Encounter performed by a physician or allowed non-physician practitioner that was related to the primary reason the patient requires Home Health services on 09/11/2026."),fb("pocalign","Plan of Care Certification Date Alignment","YES"),fb("a","Signature Status","Clinic | Signed by MD | Initial | Need for skilled services")] },
+  ];
+  const [hl, setHl] = useF(null);
+  const [annot, setAnnot] = useF(null);
+  const [expandPane, setExpandPane] = useF(null); const [docView, setDocView] = useF("md"); const [tabMenu, setTabMenu] = useF(false);
+  const [expandDoc, setExpandDoc] = useF(false); const [srcOpen, setSrcOpen] = useF(false); const [notesOpen, setNotesOpen] = useF(!!window.__fuOpenNotes); React.useEffect(()=>{ window.__fuOpenNotes=false; },[]);
+  const [sel, setSel] = useF(null);
+  const [extra, setExtra] = useF({});
+  const [critK, setCritK] = useF(null); const [critMenu, setCritMenu] = useF(false); const [subK, setSubK] = useF(null);
+  const nm = (()=>{ const p=String(r.name||"Patient").trim().split(/\s+/); return p.length>1 ? (p.slice(1).join(" ")+", "+p[0]).toUpperCase() : p[0].toUpperCase(); })();
+  const pages = React.useMemo(()=>{ if (hp) return F2F_HP_PAGES; const y=(d)=>{ const m=/^(\d\d)\/(\d\d)\/(\d\d)$/.exec(d||""); return m?m[1]+"/"+m[2]+"/20"+m[3]:null; }; let j=JSON.stringify(F2F_HP_PAGES).split("HARPER, MARGARET L").join(nm).split("40831927554").join(String(r.mrn||"")); const e=y(r.encounter), so=y(r.soc); if(e) j=j.split("08/05/2026").join(e); if(so) j=j.split("08/18/2026").join(so); return JSON.parse(j); },[hp,r.name,r.mrn,r.encounter,r.soc]);
+  const docRef = React.useRef(null);
+  const onSource = (f,p)=>setHl({ id:f.id, terms:f.hl, page:p, t:Date.now() });
+  const cardsM = cards.map(c=>({ ...c, status:(!hp && c.failK) ? (fk.includes(c.k)?"fail":"pass") : c.status, fields:c.fields.map(f=>{ const id=c.k+"|"+f.id, x=extra[id]||[]; return { ...f, id, value:f.value||(x.length?x.map(a=>a.t).join(" … "):f.value), sources:[...new Set([...f.sources,...x.map(a=>a.p)])].sort((p,q)=>p-q), hl:[...f.hl,...x] }; }) }));
+  const startAnnot = (f)=>{ setAnnot(f); setSel(null); setHl(null); };
+  const stopAnnot = ()=>{ setAnnot(null); setSel(null); try{ window.getSelection().removeAllRanges(); }catch(e){} };
+  const captureSel = ()=>{ if(!annot) return; const g=window.getSelection(); const t=g?String(g).replace(/\s+/g," ").trim():""; if(!t||!g.rangeCount) return; let n=g.anchorNode; n = n && (n.nodeType===3 ? n.parentElement : n); const pe = n && n.closest && n.closest("[data-f2f-page]"); const box=docRef.current; const rc=g.getRangeAt(0).getBoundingClientRect(), bc=box.getBoundingClientRect(); setSel({ t, p: pe ? +pe.getAttribute("data-f2f-page") : 1, x: Math.max(8, Math.min(rc.right-bc.left+box.scrollLeft-190, box.clientWidth-210)), y: rc.bottom-bc.top+box.scrollTop+10 }); };
+  const confirmSel = ()=>{ if(!annot||!sel) return; const a={ p:sel.p, t:sel.t }; setExtra(x=>({ ...x, [annot.id]:[...(x[annot.id]||[]), a] })); setHl({ id:annot.id, terms:[...annot.hl, a], page:sel.p, t:Date.now() }); stopAnnot(); };
+  React.useEffect(()=>{ if(!hl||!docRef.current) return; const el = docRef.current.querySelector('[data-f2f-page="'+hl.page+'"]'); if(el) docRef.current.scrollTo({ top: Math.max(0, el.offsetTop-12), behavior:"smooth" }); },[hl]);
+  const pbLineNoSafe = (k)=>({timely:12,eligible:9,primary:13,homebound:21,skilled:31,docs:32}[k]||13);
+  const tabs = hp ? ["F2F Encounter Note","Plan of Care"] : ["Discharge Summary","F2F Encounter Note","Plan of Care"];
+  const isPoc = hp && tab==="Plan of Care"; const dpages = isPoc ? F2F_POC_PAGES : pages; const dname = isPoc ? "03_HARPER_POC.pdf" : "F2F_Encounter_Note.pdf";
   return (
     <div style={{position:"fixed",inset:0,zIndex:1000,display:"flex"}}>
       <div onClick={onClose} style={{position:"absolute",inset:0,background:"rgba(15,23,42,.45)"}} />
-      <div style={{position:"relative",marginLeft:"auto",width:"min(1600px, 96vw)",height:"100%",background:"#fff",display:"flex",flexDirection:"column",boxShadow:"-8px 0 30px rgba(0,0,0,.15)"}}>
-        <div style={{height:72,background:"#F7F7F9",display:"flex",alignItems:"center",padding:"0 32px",flexShrink:0}}>
-          <div style={{font:"500 16px/20px Roboto",color:"#3A424A"}}>{r.name || "Patient"} <span style={{color:"#6A717D",fontWeight:400}}>· MRN {r.mrn}</span></div>
-          <button onClick={onClose} style={{marginLeft:"auto",background:"transparent",border:"none",cursor:"pointer",fontSize:20,color:"#6A717D"}}>✕</button>
+      {notesOpen && <F2FNotesSlider key={f2fKey(r)} row={r} persist onClose={()=>setNotesOpen(false)} />}
+      <style>{"@keyframes f2fSlide { from { transform: translateX(100%); } to { transform: translateX(0); } }"}</style>
+      <div role="dialog" aria-label={"F2F Encounter Audit Summary — "+first} style={{position:"relative",marginLeft:"auto",marginRight:notesOpen?FU_W:0,transform:srcOpen?"translateX(100%)":"none",transition:"margin-right .22s cubic-bezier(0.32,0.72,0,1), transform .22s cubic-bezier(0.32,0.72,0,1)",pointerEvents:srcOpen?"none":"auto",width:notesOpen?"min(2000px, calc(99vw - 420px))":"min(2000px, 99vw)",height:"100%",background:"#fff",display:"flex",flexDirection:"column",boxShadow:"-8px 0 30px rgba(0,0,0,.18)",animation:"f2fSlide .2s ease-out"}}>
+        <div style={{height:72,flexShrink:0,display:"flex",alignItems:"center",padding:"0 32px 0 38px",background:"#fff",boxShadow:"0 4px 4px rgba(0,0,0,.06)",position:"relative",zIndex:2}}>
+          <div style={{display:"flex",alignItems:"center",height:48,paddingRight:16,borderRight:"1px solid #ececec",gap:10,minWidth:0,flexShrink:1}}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3.5h8l3 3V10" stroke="#3B6FB6" strokeWidth="1.7" strokeLinejoin="round"/><path d="M7 3.5a1.5 1.5 0 0 0-1.5 1.5v14A1.5 1.5 0 0 0 7 20.5h5" stroke="#3B6FB6" strokeWidth="1.7" strokeLinecap="round"/><path d="M8.5 9h6M8.5 12.5h4M8.5 16h3" stroke="#3B6FB6" strokeWidth="1.7" strokeLinecap="round"/><path d="M14 19.5l5.6-5.6 1.9 1.9-5.6 5.6-2.4.5z" fill="#3B6FB6"/></svg>
+            <span style={{font:"500 20px/24px Roboto",color:"rgba(0,0,0,.75)",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",minWidth:0,textTransform:"capitalize"}}>{first} - {r.mrn}</span>
+          </div>
+          <div style={{display:"flex",alignItems:"center",height:48,padding:"0 16px 0 14px",borderRight:"1px solid #ececec",flexShrink:0}}>
+            <span style={{font:"500 20px/24px Roboto",color:"rgba(0,0,0,.75)",whiteSpace:"nowrap"}}>SOC : {r.soc}</span>
+          </div>
+          <div style={{marginLeft:"auto",paddingLeft:16,display:"flex",alignItems:"center",gap:0,flexShrink:0}}>
+            <span style={{font:"400 16px/24px Roboto",color:"rgba(0,0,0,.75)",whiteSpace:"nowrap",marginRight:12}}>F2F Audit Date :</span>
+            <span style={{display:"inline-flex",alignItems:"center",justifyContent:"space-between",gap:18,width:163,height:26,padding:"0 10px 0 14px",border:"1px solid #007AFF",borderRadius:5,color:"#007AFF",font:"400 14px/18px Roboto",boxSizing:"border-box",whiteSpace:"nowrap"}}>{date}<svg width="13" height="13" viewBox="0 0 24 24"><path d="M3 7h18l-9 11z" fill="#007AFF"/></svg></span>
+            <span style={{display:"inline-flex",alignItems:"center",gap:7,marginLeft:24,paddingRight:16,height:32,borderRight:"1px solid #e3e3e3",cursor:"pointer",color:"#007AFF",font:"500 20px/24px Roboto",whiteSpace:"nowrap"}}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#007AFF"/><path d="M16.8 9.2A5.2 5.2 0 1 0 17.3 13.3" stroke="#fff" strokeWidth="2.2" strokeLinecap="round"/><path d="M17.4 5.8v4.2h-4.2" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>Rerun</span>
+            <span title="Download" role="button" style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:46,height:32,borderRight:"1px solid #e3e3e3",cursor:"pointer"}}><svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path fillRule="evenodd" clipRule="evenodd" fill="#728DAB" d="M12 1.998V8.498C12 8.896 12.158 9.277 12.439 9.559C12.721 9.84 13.102 9.998 13.5 9.998H20V19.998C20 20.529 19.789 21.037 19.414 21.412C19.039 21.787 18.53 21.998 18 21.998H6C5.47 21.998 4.961 21.787 4.586 21.412C4.211 21.037 4 20.529 4 19.998V3.998C4 3.468 4.211 2.959 4.586 2.584C4.961 2.209 5.47 1.998 6 1.998H12ZM12 10.998C11.735 10.998 11.48 11.103 11.293 11.291C11.105 11.479 11 11.733 11 11.998V14.706L10.586 14.292C10.397 14.11 10.145 14.009 9.883 14.011C9.62 14.014 9.37 14.119 9.184 14.304C8.999 14.49 8.894 14.74 8.891 15.003C8.889 15.265 8.99 15.517 9.172 15.706L11.292 17.828C11.385 17.921 11.495 17.995 11.617 18.045C11.738 18.095 11.868 18.121 12 18.121C12.131 18.121 12.261 18.095 12.382 18.045C12.504 17.995 12.614 17.921 12.707 17.828L14.828 15.706C14.924 15.614 15 15.504 15.052 15.382C15.105 15.259 15.132 15.128 15.133 14.995C15.134 14.863 15.109 14.731 15.059 14.608C15.009 14.485 14.934 14.374 14.84 14.28C14.747 14.186 14.635 14.112 14.512 14.061C14.389 14.011 14.257 13.986 14.125 13.987C13.992 13.988 13.861 14.016 13.739 14.068C13.617 14.12 13.506 14.197 13.414 14.292L13 14.706V11.998C13 11.733 12.895 11.479 12.707 11.291C12.52 11.103 12.265 10.998 12 10.998ZM14 2.041C14.379 2.121 14.726 2.31 15 2.584L19.414 6.998C19.688 7.272 19.877 7.619 19.957 7.998H14V2.041Z"/></svg></span>
+            <button type="button" onClick={onClose} aria-label="Close" style={{background:"transparent",border:"none",cursor:"pointer",padding:0,marginLeft:16,width:36,height:32,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20" stroke="#000" strokeWidth="2.4" strokeLinecap="round"/></svg></button>
+          </div>
         </div>
-        <div style={{flex:1,overflow:"auto",display:"flex",gap:40,padding:"24px 40px 40px"}} className="ws-scrollbody">
-          <div style={{width:624,flexShrink:0,display:"flex",flexDirection:"column",gap:17}}>
-            <div style={{font:"400 13px/19px Roboto",color:"#6A717D"}}>
-              Ms. {r.name || "Patient"} presents with a diagnosis consistent with the referral for home health services; the clinical summary below reflects the discharge documentation on file for this episode.
-            </div>
-            <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}>
+        <div style={{flex:1,minHeight:0,position:"relative",display:"flex",padding:"30px 0 0 40px",gap:35}}>
+          <div style={{flex:"0 1 624px",minWidth:380,display:"flex",flexDirection:"column",gap:17,minHeight:0}}>
+            <div style={{display:"flex",alignItems:"center",gap:4,height:34,flexShrink:0}}>
               <span style={{font:"600 22px/24px Roboto",color:"#333",textTransform:"capitalize"}}>F2F Encounter Audit Summary</span>
-              <span style={{background:homeboundFail?"#FDEDEC":"#EAF9EA",color:homeboundFail?"#C0392B":"#2E7D32",borderRadius:4,padding:"6px 14px",font:"500 13px/16px Roboto"}}>F2F Requirements: {r.req || "Not Met"}</span>
+              <span style={{display:"inline-flex",alignItems:"center",gap:8,height:34,padding:"0 22px",borderRadius:17,background:fail?"#E0524E":"#2E9E4A",color:"#fff",font:"500 16px/20px Roboto",marginLeft:12,whiteSpace:"nowrap"}}>{fail?"✕":"✓"} F2F Requirement {fail?"Unmet":"Met"}</span>
             </div>
-            <div style={{height:1,background:"#dadada",alignSelf:"stretch",margin:"2px 0"}} />
-            <div style={{display:"flex",flexDirection:"column",gap:16,width:"100%"}}>
-              <F2FAccordion title="Timely Encounter" status="pass" open={open.timely} onToggle={()=>toggle("timely")}>
-                <div style={{font:"400 13px/18px Roboto",color:"#3A424A"}}>Encounter performed on {r.encounter} — within 90 days prior / 30 days after SOC ({r.soc}).</div>
-              </F2FAccordion>
-              <F2FAccordion title="Eligible Practitioner" status="pass" open={open.eligible} onToggle={()=>toggle("eligible")}>
-                <div style={{font:"400 13px/18px Roboto",color:"#3A424A"}}>Encounter documented by a physician, NP, PA, or certifying practitioner permitted to perform the F2F encounter.</div>
-              </F2FAccordion>
-              <F2FAccordion title="Primary Home Health Reason" status="pass" open={open.primary} onToggle={()=>toggle("primary")}>
-                <div style={{font:"400 13px/18px Roboto",color:"#3A424A"}}>Encounter documentation identifies the primary reason for home health services and supports medical necessity.</div>
-              </F2FAccordion>
-
-              <F2FAccordion title="Homebound Status" status={homeboundFail ? "fail" : "pass"} open={open.homebound} onToggle={()=>toggle("homebound")}>
-                <div style={{display:"flex",alignItems:"center",gap:10,background:homeboundFail?"#FFF4F4":"#EFFCEF",border:`1px solid ${homeboundFail?"#FFCFC9":"#c9ecc9"}`,borderRadius:6,padding:"12px 16px",marginBottom:16}}>
-                  <span style={{fontSize:15}}>{homeboundFail ? "⚠" : "✓"}</span>
-                  <div>
-                    <div style={{font:"500 13px/18px Roboto",color:"#0f172a"}}>Homebound Reason</div>
-                    <div style={{font:"400 13px/18px Roboto",color:"#3A424A"}}>{homeboundFail ? "No Reason Found" : "Considerable and taxing effort required to leave home"}</div>
-                  </div>
-                  <span style={{marginLeft:"auto",color:"#1677FF",font:"500 13px/16px Roboto",cursor:"pointer"}}>Sources (0)</span>
+            <div style={{height:1,background:"#dadada",margin:"0 -40px 0 -40px",flexShrink:0}} />
+            <div className="ws-scrollbody" style={{flex:1,minHeight:0,overflowY:"auto",display:"flex",flexDirection:"column",gap:16,paddingBottom:32}}>
+              {cardsM.map(c=>(
+                <F2FAccordion row={r} key={c.k} title={c.title} sub={c.sub} status={c.status} fields={c.fields} activeId={hl&&hl.id} annotId={annot&&annot.id} onAnnotate={startAnnot} onSource={onSource} open={!!open[c.k]} onToggle={()=>toggle(c.k)} />
+              ))}
+              <div style={{border:"1px solid #e2e2e2",borderRadius:4,background:"#fff",flexShrink:0}}>
+                <div onClick={()=>toggle("log")} style={{display:"flex",alignItems:"center",gap:12,padding:"16px 18px",cursor:"pointer",userSelect:"none"}}>
+                  <svg width="12" height="12" viewBox="0 0 12 12" style={{transform:open.log?"rotate(90deg)":"none",transition:"transform .15s"}}><path d="M3 1.5l6 4.5-6 4.5z" fill="#777"/></svg>
+                  <span style={{font:"500 20px/24px Roboto",color:"#333"}}>Audit Log</span>
                 </div>
-                <div style={{font:"500 13px/18px Roboto",color:"#0f172a",marginBottom:6}}>CMS Homebound Criteria</div>
-                <HomeboundCriterion met={!homeboundFail} label="Because of illness or injury, the patient needs supportive devices, special transportation, or the assistance of another person to leave the home." />
-                <HomeboundCriterion met={!homeboundFail} label="Leaving home is medically contraindicated." />
-                <HomeboundCriterion met={!homeboundFail} label="Leaving home requires a considerable and taxing effort by the patient." />
-                <HomeboundCriterion met={false} label="Absences from the home are infrequent, of short duration, or for medical care." />
-              </F2FAccordion>
-
-              <F2FAccordion title="Skilled Service Need" status="pass" open={open.skilled} onToggle={()=>toggle("skilled")}>
-                <div style={{font:"400 13px/18px Roboto",color:"#3A424A"}}>Plan of care documents a skilled nursing or therapy need consistent with the certifying diagnosis.</div>
-              </F2FAccordion>
-              <F2FAccordion title="Documentation & Signature" status="pass" open={open.docs} onToggle={()=>toggle("docs")}>
-                <div style={{font:"400 13px/18px Roboto",color:"#3A424A"}}>Encounter note is signed and dated by the certifying practitioner within the required timeframe.</div>
-              </F2FAccordion>
-              <F2FAccordion title="Audit Log" status="pass" open={open.log} onToggle={()=>toggle("log")}>
-                <div style={{display:"flex",flexDirection:"column",gap:10}}>
+                {open.log && <div style={{padding:"0 18px 16px 42px",display:"flex",flexDirection:"column",gap:10}}>
                   {[["Automated audit completed","Today, 9:04 AM"],["Discharge summary linked","Yesterday, 4:41 PM"],["F2F requirement flagged for review","2 days ago"]].map(([t,d])=>(
-                    <div key={t} style={{display:"flex",justifyContent:"space-between",font:"400 13px/18px Roboto",color:"#3A424A"}}><span>{t}</span><span style={{color:"#94a3b8"}}>{d}</span></div>
+                    <div key={t} style={{display:"flex",justifyContent:"space-between",...txt}}><span>{t}</span><span style={{color:"#94a3b8"}}>{d}</span></div>
                   ))}
-                </div>
-              </F2FAccordion>
+                </div>}
+              </div>
             </div>
           </div>
-
-          <div style={{flex:1,minWidth:0,background:"#F7F7F9",borderRadius:6,display:"flex",flexDirection:"column"}}>
-            <div style={{padding:"14px 20px",font:"500 13px/18px Roboto",color:"#3A424A",borderBottom:"1px solid #e5e7eb"}}>Discharge Summary — {r.name || "Patient"}</div>
-            <div style={{flex:1,padding:20,display:"flex",flexDirection:"column",gap:16,overflow:"auto"}}>
-              {[0,1,2].map(i=>(
-                <div key={i} style={{alignSelf:"center",width:"90%",aspectRatio:"773/1093",background:"repeating-linear-gradient(135deg, #fff 0 14px, #eef1f5 14px 28px)",boxShadow:"0 3px 10px rgba(0,0,0,.08)",display:"flex",alignItems:"center",justifyContent:"center"}}>
-                  <span style={{font:"400 12px/16px ui-monospace,monospace",color:"#94a3b8"}}>discharge summary — page {i+1}</span>
+          <div style={{flex:"1 1 0",minWidth:300,display:"flex",flexDirection:"column",minHeight:0,marginRight:0}}>
+            <div style={{display:"flex",justifyContent:"flex-end",alignItems:"center",gap:20,height:34,marginBottom:20,paddingRight:72,flexShrink:0}}>
+              <span style={{font:"400 16px/24px Roboto",color:"#333",whiteSpace:"nowrap"}}><b style={{fontWeight:500}}>Auditor :</b> E5 Agent</span>
+              <span style={{width:1,height:30,background:"#dbdbdb"}} />
+              <span style={lnk}>Automation Log</span>
+              <span style={{width:1,height:30,background:"#dbdbdb"}} />
+              <button type="button" data-fu-trigger="1" onClick={()=>{ window.__fuAdd=false; setNotesOpen(o=>!o); }} style={{...lnk,border:"none",background:"transparent",padding:0,textDecoration:notesOpen?"underline":"none"}}>Notes and Follow-up</button>
+            </div>
+            <div style={{flex:1,minHeight:0,border:"1px solid #eaeaea",borderRight:"none",borderBottom:"none",display:"flex",flexDirection:"column",background:"#f7f7f9"}}>
+              <div style={{height:72,flexShrink:0,display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0 26px",background:"#f7f7f9"}}>
+                <span style={{font:"500 16px/19px Roboto",color:"#000"}}>Audited F2F Documents</span>
+                <span style={{display:"inline-flex",alignItems:"center",gap:14}}>
+                <span role="button" title="Expand document view" aria-label="Expand document view" onClick={()=>setExpandDoc(true)} style={{width:29,height:29,border:"1px solid #7E8B99",borderRadius:6,background:"#fff",display:"inline-flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M9.5 1.5h5v5M6.5 14.5h-5v-5M14.5 1.5L9 7M1.5 14.5L7 9" stroke="#333" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
+                <label style={{position:"relative",width:233,height:29}}>
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style={{position:"absolute",left:10,top:8}}><circle cx="7" cy="7" r="5" stroke="#9EA8B3" strokeWidth="1.6"/><path d="M11 11l3.5 3.5" stroke="#9EA8B3" strokeWidth="1.6" strokeLinecap="round"/></svg>
+                  <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Find in Documents" style={{width:"100%",height:"100%",boxSizing:"border-box",border:"1px solid #7E8B99",borderRadius:6,padding:"0 10px 0 32px",font:"400 13px/16px Roboto",color:"#333",outline:"none",background:"#fff"}} />
+                </label>
+                </span>
+              </div>
+              <div role="tablist" style={{display:"flex",gap:27,padding:"0 28px",background:"#fcfdff",borderBottom:"1px solid #cbcbcb",flexShrink:0}}>
+                {tabs.map(t=>(<span key={t} style={{position:"relative",display:"inline-flex"}}><button role="tab" aria-selected={tab===t} type="button" onClick={()=>{ if(tab===t) setTabMenu(m=>!m); else { setTab(t); setTabMenu(false); } }} style={{height:46,border:"none",background:"transparent",cursor:"pointer",padding:0,display:"inline-flex",alignItems:"center",gap:8,whiteSpace:"nowrap",maxWidth:340,font:"400 18px/22px Roboto",color:tab===t?"#007AFF":"#6a717d",borderBottom:"2px solid "+(tab===t?"#007AFF":"transparent"),marginBottom:-1}}><span style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",minWidth:0}}>{t} - {docView==="src"?"source file":"markdown"}</span><svg width="12" height="12" viewBox="0 0 24 24" style={{flexShrink:0,display:"none"}}></svg><svg width="12" height="12" viewBox="0 0 24 24" style={{transform:tabMenu&&tab===t?"rotate(180deg)":"none",transition:"transform .15s"}}><path d="M4 8h16l-8 10z" fill="currentColor"/></svg></button>
+                  {tabMenu && tab===t && <div style={{position:"absolute",left:0,top:48,minWidth:"100%",background:"#fff",borderRadius:6,boxShadow:"0 6px 16px rgba(0,0,0,.16)",padding:"6px 0",zIndex:10,whiteSpace:"nowrap"}}>
+                    {[["md","markdown"],["src","source file"]].map(([k,l])=>(<div key={k} role="option" aria-selected={docView===k} onClick={()=>{ setDocView(k); setTabMenu(false); }} style={{padding:"8px 16px",font:"400 15px/20px Roboto",color:docView===k?"#007AFF":"#333",background:docView===k?"#E6F1FF":"transparent",cursor:"pointer"}} onMouseEnter={e=>{ if(docView!==k) e.currentTarget.style.background="#f2f3f5"; }} onMouseLeave={e=>{ e.currentTarget.style.background=docView===k?"#E6F1FF":"transparent"; }}>{t} - {l}</div>))}
+                  </div>}</span>))}
+              </div>
+              <div style={{flex:1,minHeight:0,display:"flex",flexDirection:"column"}}>
+                {docView==="src" && <div style={{flex:1,minHeight:0,display:"flex",padding:"16px 20px 20px 20px",background:"#fcfdff"}}><F2FSourceViewer pages={dpages} name={hp?"HARPER, MARGARET L":nm} mrn={r.mrn} terms={[...(hl?hl.terms:[]),...(q.trim()?[{t:q.trim()}]:[])]} docName={dname} wide={true} /></div>}
+                <div ref={docRef} onMouseUp={captureSel} className="ws-scrollbody" style={{display:docView==="src"?"none":"block",flex:1,minHeight:0,overflow:"auto",position:"relative",background:"#fcfdff",padding:"28px 64px 28px 5%",cursor:annot?"text":"default"}}>
+                  <div style={{display:"flex",flexDirection:"column",gap:annot?27:39,...(annot?{border:"3px dashed #007AFF",padding:"22px 12px 14px",boxSizing:"border-box",position:"relative"}:null)}}>
+                    {annot && <div style={{position:"absolute",top:-17,left:"50%",transform:"translateX(-50%)",height:33,padding:"0 22px",borderRadius:40,background:"#007AFF",color:"#fff",font:"400 16px/33px Roboto",whiteSpace:"nowrap",display:"inline-flex",alignItems:"center",gap:8,zIndex:3,userSelect:"none"}}><svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M6 1.5a1.2 1.2 0 0 1 2.4 0V7l4 .9c.9.2 1.4 1 1.3 1.9l-.4 3.3c-.1.8-.8 1.4-1.6 1.4H7.6c-.5 0-1-.3-1.3-.7L3 10.4c-.4-.5 0-1.3.7-1.3.2 0 .5.1.7.3L6 10.4V1.5z" fill="#fff"/></svg>Annotate Reference</div>}
+                    {dpages.map(pg=>(<F2FMdPage key={pg.n} pg={pg} annotate={!!annot} name={hp?"HARPER, MARGARET L":nm} mrn={r.mrn} terms={[...(hl?hl.terms.filter(x=>x.p===pg.n):[]), ...(q.trim()?[{t:q.trim()}]:[])]} />))}
+                  </div>
+                  {annot && sel && <div onMouseDown={e=>e.preventDefault()} style={{position:"absolute",left:sel.x,top:sel.y,width:190,boxSizing:"border-box",padding:4,borderRadius:6,background:"#1677FF",boxShadow:"0 9px 28px 8px rgba(0,0,0,.05), 0 3px 6px -4px rgba(0,0,0,.12), 0 6px 16px 0 rgba(0,0,0,.08)",display:"flex",flexDirection:"column",gap:4,zIndex:5}}>
+                    <div role="button" onClick={confirmSel} style={{height:40,display:"flex",alignItems:"center",padding:"0 14px",borderRadius:4,color:"rgba(255,255,255,.95)",font:"400 16px/22px Roboto",cursor:"pointer"}} onMouseEnter={e=>{ e.currentTarget.style.background="rgba(255,255,255,.16)"; }} onMouseLeave={e=>{ e.currentTarget.style.background="transparent"; }}>Confirm Selection</div>
+                    <div role="button" onClick={stopAnnot} style={{height:40,display:"flex",alignItems:"center",padding:"0 14px",borderRadius:4,color:"rgba(255,255,255,.8)",font:"400 16px/22px Roboto",cursor:"pointer"}} onMouseEnter={e=>{ e.currentTarget.style.background="rgba(255,255,255,.16)"; }} onMouseLeave={e=>{ e.currentTarget.style.background="transparent"; }}>Cancel</div>
+                  </div>}
+                  {annot && !sel && <div style={{position:"sticky",bottom:0,marginTop:10,display:"flex",justifyContent:"center"}}><span onClick={stopAnnot} style={{background:"#fff",border:"1px solid #cfe2fb",borderRadius:20,padding:"4px 14px",font:"400 13px/18px Roboto",color:"#475569",cursor:"pointer",boxShadow:"0 2px 8px rgba(0,0,0,.08)"}}>Select text for “{annot.title}” · Cancel</span></div>}
                 </div>
+                
+              </div>
+            </div>
+          </div>
+          <div role="button" onClick={()=>setSrcOpen(true)} style={{position:"absolute",right:0,top:"52%",width:50,height:182,boxSizing:"border-box",borderRadius:"6px 0 0 6px",background:"#ECF5FF",border:"2px solid #007AFF",borderRight:"1px solid #007AFF",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}>
+            <span style={{transform:"rotate(-90deg)",whiteSpace:"nowrap",font:"500 18px/21px Roboto",color:"#007AFF"}}>View Source Docs</span>
+          </div>
+        </div>
+        {expandDoc && <div role="dialog" aria-label={"Expanded document view — "+first} style={{position:"absolute",top:0,left:0,right:0,bottom:0,background:"#fff",display:"flex",zIndex:6}}>
+          <div style={{flex:"0 0 40%",minWidth:360,maxWidth:640,display:"flex",flexDirection:"column",minHeight:0,borderRight:"1px solid #eaeaea"}}>
+            <div style={{height:72,flexShrink:0,display:"flex",alignItems:"center",gap:16,padding:"0 24px 0 38px",boxShadow:"0 4px 4px rgba(0,0,0,.06)",position:"relative",zIndex:2}}>
+              <span style={{font:"500 20px/24px Roboto",color:"rgba(0,0,0,.75)",textTransform:"capitalize",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",minWidth:0}}>{first} - {r.mrn}</span>
+              <span style={{width:1,height:32,background:"#ececec",flexShrink:0}} />
+              <span style={{display:"inline-flex",alignItems:"center",gap:8,height:34,padding:"0 22px",borderRadius:17,background:fail?"#E0524E":"#2E9E4A",color:"#fff",font:"500 16px/20px Roboto",whiteSpace:"nowrap",flexShrink:0}}>{fail?"✕":"✓"} F2F Requirement {fail?"Unmet":"Met"}</span>
+            </div>
+            <div className="ws-scrollbody" style={{flex:1,minHeight:0,overflowY:"auto",display:"flex",flexDirection:"column",gap:16,padding:"24px 24px 32px 38px"}}>
+              {cardsM.map(c=>(
+                <F2FAccordion row={r} key={"x"+c.k} title={c.title} sub={c.sub} status={c.status} fields={c.fields} activeId={hl&&hl.id} annotId={annot&&annot.id} onAnnotate={startAnnot} onSource={onSource} open={!!open[c.k]} onToggle={()=>toggle(c.k)} />
               ))}
             </div>
           </div>
-        </div>
+          <div style={{flex:1,minWidth:0,display:"flex",flexDirection:"column",minHeight:0,background:"#f7f7f9"}}>
+            <div style={{height:72,flexShrink:0,display:"flex",alignItems:"center",gap:12,padding:"0 32px 0 26px",boxShadow:"0 4px 4px rgba(0,0,0,.06)",position:"relative",zIndex:2,background:"#fff"}}>
+              <div role="tablist" style={{display:"flex",gap:27,alignSelf:"stretch"}}>{tabs.map(t=>(<button key={t} role="tab" aria-selected={tab===t} type="button" onClick={()=>setTab(t)} style={{height:72,border:"none",background:"transparent",cursor:"pointer",padding:0,whiteSpace:"nowrap",font:"400 18px/22px Roboto",color:tab===t?"#007AFF":"#6a717d",borderBottom:"2px solid "+(tab===t?"#007AFF":"transparent"),marginBottom:0}}>{t}</button>))}</div>
+              <span style={{marginLeft:"auto",display:"inline-flex",alignItems:"center",gap:12}}>
+                <span role="button" title="Collapse document view" aria-label="Collapse document view" onClick={()=>setExpandDoc(false)} style={{width:29,height:29,border:"1px solid #7E8B99",borderRadius:6,background:"#fff",display:"inline-flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M14.5 6.5h-5v-5M1.5 9.5h5v5M9.5 6.5L15 1M6.5 9.5L1 15" stroke="#333" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
+                <button type="button" onClick={onClose} aria-label="Close" title="Close" style={{background:"transparent",border:"none",cursor:"pointer",padding:0,width:36,height:32,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20" stroke="#000" strokeWidth="2.4" strokeLinecap="round"/></svg></button>
+              </span>
+            </div>
+            <div style={{flex:1,minHeight:0,display:"flex",padding:"16px 20px 20px 20px",background:"#fcfdff"}}><F2FSourceViewer thumbsOpen={false} pages={dpages} name={hp?"HARPER, MARGARET L":nm} mrn={r.mrn} terms={[...(hl?hl.terms:[]),...(q.trim()?[{t:q.trim()}]:[])]} docName={dname} wide={true} /></div>
+          </div>
+        </div>}
       </div>
+      {srcOpen && <div role="dialog" aria-label={"Source documents — "+first} style={{position:"absolute",top:0,bottom:0,right:0,width:"min(1600px, 94vw)",background:"#fff",display:"flex",flexDirection:"column",zIndex:5,borderLeft:"1px solid #e5e7eb",animation:"f2fSlide .2s ease-out"}}>
+        <div style={{height:72,flexShrink:0,display:"flex",alignItems:"center",gap:16,padding:"0 32px 0 31px",boxShadow:"0 4px 4px rgba(0,0,0,.06)",position:"relative",zIndex:2}}>
+          <span style={{font:"500 20px/24px Roboto",color:"rgba(0,0,0,.75)",textTransform:"capitalize",whiteSpace:"nowrap"}}>{first} - {r.mrn}</span>
+          <span style={{width:1,height:32,background:"#ececec"}} />
+          <span style={{font:"500 20px/24px Roboto",color:"rgba(0,0,0,.75)",whiteSpace:"nowrap"}}>SOC : {r.soc}</span>
+          <span style={{marginLeft:"auto",font:"400 16px/24px Roboto",color:"rgba(0,0,0,.75)"}}>F2F Audit Date : <span style={{color:"#007AFF"}}>{date}</span></span>
+          <button type="button" onClick={()=>setSrcOpen(false)} aria-label="Close" style={{background:"transparent",border:"none",cursor:"pointer",padding:0,width:36,height:32,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4l16 16M20 4L4 20" stroke="#000" strokeWidth="2.4" strokeLinecap="round"/></svg></button>
+        </div>
+        <div style={{display:"flex",alignItems:"center",gap:12,height:52,margin:"20px 40px 0",flexShrink:0}}>
+          <span style={{font:"600 22px/24px Roboto",color:"#333",textTransform:"capitalize"}}>F2F Encounter Audit Summary</span>
+          <span style={{display:"inline-flex",alignItems:"center",gap:8,height:34,padding:"0 22px",borderRadius:17,background:fail?"#E0524E":"#2E9E4A",color:"#fff",font:"500 16px/20px Roboto",whiteSpace:"nowrap"}}>{fail?"✕":"✓"} F2F Requirement {fail?"Unmet":"Met"}</span>
+        </div>
+        {(()=>{ const ci=Math.max(0,cardsM.findIndex(c=>c.k===(critK||"primary"))); const cc=cardsM[ci]; const nav=(d)=>{ const n=cardsM[(ci+d+cardsM.length)%cardsM.length]; setCritK(n.k); setCritMenu(false); }; const subs=(c)=>c.k==="skilled"?["Skilled Services Ordered","Skilled Services Reason"]:c.fields.map(f=>f.title); const srcs=[...new Set(cc.fields.flatMap(f=>f.sources))]; const arrow=(d,on)=><span role="button" onClick={()=>nav(d)} style={{width:20,height:20,borderRadius:10,background:on?"#1677FF":"#BFD9FB",display:"inline-flex",alignItems:"center",justifyContent:"center",cursor:"pointer"}}><svg width="10" height="10" viewBox="0 0 10 10"><path d={d<0?"M6.5 1.5L3 5l3.5 3.5":"M3.5 1.5L7 5 3.5 8.5"} stroke="#fff" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round"/></svg></span>;
+          return (<div style={{flexShrink:0,margin:"0 40px",position:"relative",zIndex:4}}>
+            <div style={{height:1,background:"#dadada",marginBottom:14}} />
+            <div style={{display:"flex",alignItems:"center",gap:16,height:28}}>
+              <div role="button" onClick={()=>setCritMenu(o=>!o)} style={{display:"inline-flex",alignItems:"center",gap:8,cursor:"pointer",font:"500 14px/18px Roboto",color:"#222"}}>
+                <svg width="22" height="18" viewBox="0 0 22 18" fill="none"><circle cx="8" cy="10" r="6.5" stroke="#3E9F4A" strokeWidth="1.3"/><path d="M5 10l2.2 2.2L11 8" stroke="#3E9F4A" strokeWidth="1.4" fill="none" strokeLinecap="round"/><path d="M17 1l1 2.2L20.2 4 18 5l-1 2.2L16 5l-2.2-1L16 3.2z" fill="#E8A92B"/></svg>
+                {cc.title}<svg width="14" height="14" viewBox="0 0 24 24"><path d="M4 8h16l-8 10z" fill="#1677FF"/></svg>
+              </div>
+              <span style={{marginLeft:"auto",display:"inline-flex",gap:8}}>{arrow(-1,false)}{arrow(1,true)}</span>
+            </div>
+            {critMenu && <div style={{position:"absolute",left:0,top:42,width:242,background:"#fff",borderRadius:6,boxShadow:"0 6px 16px rgba(0,0,0,.14)",padding:"6px 0",display:"flex",flexDirection:"column"}}>
+              {cardsM.map(c=>(<div key={c.k} onMouseEnter={()=>setSubK(c.k)} onClick={()=>{ setCritK(c.k); setCritMenu(false); }} style={{position:"relative",height:32,margin:"0 4px",padding:"0 8px 0 10px",borderRadius:3,display:"flex",alignItems:"center",justifyContent:"space-between",cursor:"pointer",font:"400 13px/16px Roboto",color:"#222",background:subK===c.k?"#E6F1FF":c.k===cc.k?"#F2F3F5":"transparent"}}>{c.title}<svg width="10" height="10" viewBox="0 0 10 10"><path d="M3 1.5L6.5 5 3 8.5" stroke="#555" strokeWidth="1.2" fill="none"/></svg>
+                {subK===c.k && <div style={{position:"absolute",left:"100%",top:0,marginLeft:8,minWidth:176,background:"#fff",borderRadius:4,boxShadow:"0 6px 16px rgba(0,0,0,.14)",padding:"6px 0"}}>{subs(c).map(t=>(<div key={t} onClick={e=>{ e.stopPropagation(); setCritK(c.k); setCritMenu(false); }} style={{padding:"4px 12px",font:"400 12px/18px Roboto",color:"#333",whiteSpace:"nowrap"}}>{t}</div>))}</div>}
+              </div>))}
+            </div>}
+            <div style={{display:"flex",marginTop:12,background:"#f2f2f4",border:"1px solid #e4e6ea",minHeight:70}}>
+              <div style={{flex:"0 0 40%",padding:"10px 14px",borderRight:"1px solid #e4e6ea",boxSizing:"border-box"}}>
+                <div style={{background:"#fff",border:"1px solid #e2e2e2",borderRadius:3,padding:"8px 10px",boxShadow:"0 1px 3px rgba(0,0,0,.08)"}}>
+                  <div style={{display:"flex",justifyContent:"space-between",font:"400 11px/14px Roboto",color:"#333"}}>{cc.title}<svg width="11" height="11" viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3" stroke="#3E9F4A" strokeWidth="1.4" fill="none"/></svg></div>
+                  <div style={{font:"400 10px/14px Roboto",color:"#555",marginTop:6,whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{cc.sub}</div>
+                </div>
+              </div>
+              <div style={{flex:1,padding:"10px 24px",font:"400 14px/20px Roboto",color:"#333"}}>Sources ({srcs.length||1})
+                <div style={{color:"#007AFF",textDecoration:"underline",cursor:"pointer",marginTop:4,font:"400 14px/20px Roboto"}} onClick={()=>{ const f=cc.fields[0]; if(f) onSource(f,(f.sources[0]||1)); }}>{(tabs[0]||"Discharge Summary")}, line {pbLineNoSafe(cc.k)} “{String(cc.fields[0]&&cc.fields[0].value||cc.sub).slice(0,40)}…”</div>
+              </div>
+            </div>
+          </div>); })()}
+        <div style={{flex:1,minHeight:0,display:"flex",flexDirection:"column",background:"#f6f8fd",marginTop:12,position:"relative"}}>
+          <div style={{height:72,flexShrink:0,display:"flex",alignItems:"center",justifyContent:"space-between",padding:"0 42px"}}>
+            <span style={{font:"500 16px/19px Roboto",color:"#000"}}>Audited F2F Documents - Comparison Mode</span>
+            <label style={{position:"relative",width:234,height:29}}>
+              <svg width="13" height="13" viewBox="0 0 16 16" fill="none" style={{position:"absolute",left:10,top:8}}><circle cx="7" cy="7" r="5" stroke="#9EA8B3" strokeWidth="1.6"/><path d="M11 11l3.5 3.5" stroke="#9EA8B3" strokeWidth="1.6" strokeLinecap="round"/></svg>
+              <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Find in Documents" style={{width:"100%",height:"100%",boxSizing:"border-box",border:"1px solid #7E8B99",borderRadius:6,padding:"0 10px 0 32px",font:"400 13px/16px Roboto",color:"#333",outline:"none",background:"#fff"}} />
+            </label>
+          </div>
+          <div role="tablist" style={{display:"flex",gap:27,padding:"0 40px",background:"#f6f6f6",borderBottom:"1px solid #cbcbcb",flexShrink:0}}>
+            {tabs.map(t=>(<button key={t} role="tab" aria-selected={tab===t} type="button" onClick={()=>setTab(t)} style={{height:46,border:"none",background:"transparent",cursor:"pointer",padding:0,font:"400 18px/22px Roboto",color:tab===t?"#007AFF":"#6a717d",borderBottom:"2px solid "+(tab===t?"#007AFF":"transparent"),marginBottom:-1}}>{t}</button>))}
+          </div>
+          <div style={{flex:1,minHeight:0,display:"grid",gridTemplateColumns:expandPane?"minmax(0,1fr)":"minmax(0,1fr) minmax(0,1fr)",gap:40,padding:"28px 70px 20px 42px",background:"#f6f6f6"}}>
+            <div style={{display:expandPane==="src"?"none":"flex",flexDirection:"column",minHeight:0,minWidth:0}}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}><span style={{font:"500 13px/16px Roboto",color:"#64748b"}}>Parsed Markdown (.md)</span><span style={{display:"inline-flex",alignItems:"center",gap:16}}><button type="button" onClick={()=>setExpandPane(p=>p==="md"?null:"md")} style={{display:"inline-flex",alignItems:"center",gap:5,border:"1px solid #cfe2fb",background:"#ECF5FF",borderRadius:4,cursor:"pointer",padding:"2px 8px",font:"500 12px/16px Roboto",color:"#007AFF"}}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#007AFF" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M1 4V1h3M8 1h3v3M11 8v3H8M4 11H1V8"/></svg>{expandPane==="md"?"Collapse":"Expand"}</button><button type="button" onClick={e=>{ const body=e.currentTarget.parentElement.nextElementSibling; const w=window.open("","_blank"); if(!w) return; w.document.write('<!doctype html><html><head><base href="'+location.href+'"><title>Parsed Markdown (.md) — '+first+'</title><style>body{margin:0;padding:24px;background:#f6f6f6;font-family:Roboto,Arial,sans-serif}img{max-width:100%}</style></head><body>'+body.innerHTML+'</body></html>'); w.document.close(); }} style={{display:"inline-flex",alignItems:"center",gap:5,border:"none",background:"transparent",cursor:"pointer",padding:0,font:"400 12px/16px Roboto",color:"#007AFF"}}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#007AFF" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M7 1h4v4M11 1L5.5 6.5M9 7v3.5H1.5V3H5"/></svg>Open in new tab</button></span></div>
+              <div className="ws-scrollbody" style={{flex:1,minHeight:0,overflow:"auto",background:"#fff",boxShadow:"-4px -4px 10px 3px rgba(0,0,0,.03), 4px 4px 10px 3px rgba(0,0,0,.03)",padding:"24px 28px",boxSizing:"border-box"}}>
+                <div style={{display:"flex",flexDirection:"column",gap:39}}>
+                  {pages.map(pg=>(<F2FHarperPage key={pg.n} pg={pg} annotate={true} name={hp?"HARPER, MARGARET L":nm} mrn={r.mrn} terms={[...(hl?hl.terms.filter(x=>x.p===pg.n):[]), ...(q.trim()?[{t:q.trim()}]:[])]} />))}
+                </div>
+              </div>
+            </div>
+            <div style={{display:expandPane==="md"?"none":"flex",flexDirection:"column",minHeight:0,minWidth:0}}>
+              <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}><span style={{font:"500 13px/16px Roboto",color:"#64748b"}}>Source Document</span><span style={{display:"inline-flex",alignItems:"center",gap:16}}><button type="button" onClick={()=>setExpandPane(p=>p==="src"?null:"src")} style={{display:"inline-flex",alignItems:"center",gap:5,border:"1px solid #cfe2fb",background:"#ECF5FF",borderRadius:4,cursor:"pointer",padding:"2px 8px",font:"500 12px/16px Roboto",color:"#007AFF"}}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#007AFF" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M1 4V1h3M8 1h3v3M11 8v3H8M4 11H1V8"/></svg>{expandPane==="src"?"Collapse":"Expand"}</button><button type="button" onClick={e=>{ const body=e.currentTarget.parentElement.nextElementSibling; const w=window.open("","_blank"); if(!w) return; w.document.write('<!doctype html><html><head><base href="'+location.href+'"><title>Source Document — '+first+'</title><style>body{margin:0;padding:24px;background:#f6f6f6;font-family:Roboto,Arial,sans-serif}img{max-width:100%}</style></head><body>'+body.innerHTML+'</body></html>'); w.document.close(); }} style={{display:"inline-flex",alignItems:"center",gap:5,border:"none",background:"transparent",cursor:"pointer",padding:0,font:"400 12px/16px Roboto",color:"#007AFF"}}><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#007AFF" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M7 1h4v4M11 1L5.5 6.5M9 7v3.5H1.5V3H5"/></svg>Open in new tab</button></span></div>
+              <F2FSourceViewer pages={dpages} name={hp?"HARPER, MARGARET L":nm} mrn={r.mrn} terms={[...(hl?hl.terms:[]),...(q.trim()?[{t:q.trim()}]:[])]} docName={dname} wide={expandPane==="src"} />
+            </div>
+          </div>
+        </div>
+        <div role="button" onClick={()=>setSrcOpen(false)} style={{position:"absolute",right:0,top:"52%",width:50,height:182,boxSizing:"border-box",borderRadius:"6px 0 0 6px",background:"#ECF5FF",border:"2px solid #007AFF",borderRight:"1px solid #007AFF",display:"flex",alignItems:"center",justifyContent:"center",cursor:"pointer",zIndex:6}}>
+          <span style={{transform:"rotate(-90deg)",whiteSpace:"nowrap",font:"500 18px/21px Roboto",color:"#007AFF"}}>Close Source Doc</span>
+        </div>
+      </div>}
     </div>
   );
 }
 
 const F2F_FILTER_FIELDS = [
+  { key:"fuStatus", label:"Follow-up Date", custom:"date", options:["Due Today","Next 7 Days","Later","No Follow-up","Overdue"] },
   { key:"branch",  label:"Branch" },
   { key:"refSrc",  label:"Referral Source" },
   { key:"trigger", label:"Audit Trigger" },
   { key:"auditor", label:"Auditor" },
-  { key:"remainBucket", label:"Days Remaining", options:F2F_REMAIN_OPTS },
+  { key:"remain",  label:"Days Remaining", custom:"f2fRemain" },
 ];
+const F2F_CR = "Custom range ";
+const f2fParse = (d)=>{ const m=/^(\d\d)\/(\d\d)\/(\d\d)$/.exec(d||""); return m ? new Date(2000+ +m[3], +m[1]-1, +m[2]) : null; };
+const f2fFmt = (d)=>String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0")+"/"+String(d.getFullYear()).slice(2);
+const f2fRemainMatch = (r, values) => values.some(v=>{
+  if (v==="Closed" || v==="Past Due") return r.remain===v;
+  if (v.indexOf(F2F_CR)===0) { const [lo,hi]=v.slice(F2F_CR.length).replace(/ days?$/,"").split(" – ").map(Number); const m=/^(\d+)\s+days?\s+left/i.exec(r.remain||""); const n=m?+m[1]:null; return n!=null && n>=lo && n<=hi; }
+  return false;
+});
 
+function F2FDaysRange({ from, to, onChange }) {
+  const inp=(label,val,key)=>(<div style={{flex:1,minWidth:0}}><div style={{font:"500 11px/14px Roboto",color:"#94a3b8",marginBottom:4}}>{label}</div>
+    <input type="number" min="0" value={val} placeholder="0" onChange={(e)=>{ const v=e.target.value.replace(/[^0-9]/g,""); onChange(key==="from"?v:from, key==="to"?v:to); }} style={{width:"100%",boxSizing:"border-box",height:34,border:"1px solid #cbd5e1",borderRadius:6,padding:"0 10px",font:"400 13px/18px Roboto",color:"#0f172a",outline:"none",background:"#fff"}} onFocus={e=>e.target.style.borderColor="#2563eb"} onBlur={e=>e.target.style.borderColor="#cbd5e1"} /></div>);
+  const bad = from!=="" && to!=="" && +from>+to;
+  return (
+    <div style={{marginTop:10}}>
+      <div style={{display:"flex",gap:12}}>{inp("From (days)",from,"from")}{inp("To (days)",to,"to")}</div>
+      {bad && <div style={{font:"400 11px/14px Roboto",color:"#dc2626",marginTop:6}}>From must be less than or equal to To.</div>}
+    </div>
+  );
+}
+
+function F2FValueSelect({ field, options, selected, onChange }) {
+  const [open, setOpen] = useF(false);
+  const isFu = field==="fuStatus";
+  const trigRef = React.useRef(null); const [bpos, setBpos] = useF(null);
+  React.useLayoutEffect(()=>{ if(!open){ setBpos(null); return; } const place=()=>{ if(!trigRef.current) return; const r=trigRef.current.getBoundingClientRect(); setBpos({ left:r.left, top:r.bottom+4, width:r.width }); }; place(); window.addEventListener("resize",place); window.addEventListener("scroll",place,true); return ()=>{ window.removeEventListener("resize",place); window.removeEventListener("scroll",place,true); }; },[open]);
+  const fuCustom = selected.find(v=>String(v).indexOf("Custom: ")===0);
+  const [calRect, setCalRect] = useF(null); const calT = React.useRef(null);
+  const calOpen = (el)=>{ clearTimeout(calT.current); setCalRect(el.getBoundingClientRect()); };
+  const calClose = ()=>{ clearTimeout(calT.current); calT.current=setTimeout(()=>setCalRect(null),180); };
+  const isRemain = field==="remain";
+  const opts = isRemain ? ["Closed","Past Due"] : options;
+  const customVal = selected.find(v=>v.indexOf(F2F_CR)===0);
+  const [crOn, setCrOn] = useF(!!customVal);
+  const [rng, setRng] = useF(()=>{ if(!customVal) return { from:"", to:"" }; const [a,b]=customVal.slice(F2F_CR.length).replace(/ days?$/,"").split(" – "); return { from:a, to:b }; });
+  const plain = selected.filter(v=>v.indexOf(F2F_CR)!==0 && String(v).indexOf("Custom: ")!==0);
+  const boxRef = React.useRef(null), crRef = React.useRef(null);
+  const [pos, setPos] = useF(null);
+  React.useLayoutEffect(()=>{ if(!(open && crOn && crRef.current && boxRef.current)) { setPos(null); return; }
+    const place=()=>{ if(!crRef.current||!boxRef.current) return; const rr=crRef.current.getBoundingClientRect(), br=boxRef.current.getBoundingClientRect(); const W=300,H=170; setPos({ left:Math.max(8,Math.min(br.right+8, window.innerWidth-W-8)), top:Math.max(8,Math.min(rr.top-8, window.innerHeight-H-8)) }); };
+    place(); window.addEventListener("resize",place); return ()=>window.removeEventListener("resize",place); },[open,crOn]);
+  const toggle=(v)=>onChange(selected.includes(v)?selected.filter(x=>x!==v):[...selected,v]);
+  const setRange=(from,to)=>{ setRng({from,to}); const rest=selected.filter(v=>v.indexOf(F2F_CR)!==0); onChange(from!==""&&to!==""&&+from<=+to ? [...rest, F2F_CR+(+from)+" – "+(+to)+" days"] : rest); };
+  const toggleCR=()=>{ if(crOn){ setCrOn(false); onChange(selected.filter(v=>v.indexOf(F2F_CR)!==0)); setRng({from:"",to:""}); } else setCrOn(true); };
+  const summary = plain.concat(customVal?[customVal]:[]).concat(fuCustom?[fuCustom]:[]);
+  const row=(label,on,click,rf)=>(<div key={label} ref={rf} onClick={click} style={{display:"flex",alignItems:"center",gap:10,height:32,padding:"0 10px",cursor:"pointer",font:"400 12px/16px Roboto",color:"#0f172a"}} onMouseEnter={e=>e.currentTarget.style.background="#f1f5f9"} onMouseLeave={e=>e.currentTarget.style.background="transparent"}>
+    <span style={{width:16,height:16,borderRadius:3,border:"1px solid "+(on?"#2563eb":"#cbd5e1"),background:on?"#2563eb":"#fff",color:"#fff",font:"700 11px/14px Roboto",textAlign:"center",flex:"none"}}>{on?"✓":""}</span>{label}</div>);
+  return (
+    <div style={{position:"relative"}}>
+      <div ref={trigRef} onClick={()=>setOpen(v=>!v)} style={{minHeight:34,border:"1px solid "+(open?"#2563eb":"#cbd5e1"),borderRadius:6,display:"flex",alignItems:"center",gap:6,flexWrap:"wrap",padding:"3px 8px",cursor:"pointer",background:"#fff",font:"400 12px/16px Roboto"}}>
+        {summary.length ? summary.map(v=><span key={v} style={{background:"#f4f6f9",border:"1px solid #d8dee6",borderRadius:4,padding:"2px 6px",color:"#334155"}}>{v}</span>) : <span style={{color:"#94a3b8"}}>Input {isRemain?"Days Remaining":"value"} value</span>}
+        <span style={{marginLeft:"auto",color:"#94a3b8",fontSize:9}}>▾</span>
+      </div>
+      {open && bpos && <div ref={boxRef} style={{position:"fixed",top:bpos.top,left:bpos.left,width:bpos.width,boxSizing:"border-box",zIndex:70,boxShadow:"0 8px 24px rgba(15,23,42,0.12)",border:"1px solid #e2e8f0",borderRadius:8,padding:"4px 0",background:"#fff",maxHeight:Math.max(120,Math.min(260,window.innerHeight-bpos.top-12)),overflowY:"auto"}}>
+        {opts.map(o=>row(o,selected.includes(o),()=>toggle(o)))}
+        {isRemain && row("Custom range",crOn,toggleCR,crRef)}
+        {isFu && <div onMouseEnter={(e)=>calOpen(e.currentTarget)} onMouseLeave={calClose} onClick={(e)=>calOpen(e.currentTarget)} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:10,height:32,padding:"0 10px",cursor:"pointer",font:"400 12px/16px Roboto",color:"#0f172a",borderTop:"1px solid #f1f5f9",background:calRect?"#f1f5f9":"#fff"}}><span style={{display:"flex",alignItems:"center",gap:10}}><span style={{width:16,height:16,borderRadius:3,border:"1px solid "+(fuCustom?"#2563eb":"#cbd5e1"),background:fuCustom?"#2563eb":"#fff",color:"#fff",font:"700 11px/14px Roboto",textAlign:"center",flex:"none"}}>{fuCustom?"✓":""}</span>Custom{fuCustom?<span style={{color:"#64748b"}}> · {fuCustom.replace("Custom: ","")}</span>:null}</span><span style={{color:"#94a3b8"}}>›</span></div>}
+        {isFu && calRect && window.FuRangeCalendar && <window.FuRangeCalendar rect={calRect} selectedLabel={fuCustom} onEnter={()=>clearTimeout(calT.current)} onLeave={calClose} onPick={(r)=>{ onChange([...selected.filter(v=>String(v).indexOf("Custom: ")!==0), "Custom: "+r.from+" – "+r.to]); setCalRect(null); }} />}
+        {isRemain && crOn && pos && <div onMouseDown={(e)=>e.stopPropagation()} style={{position:"fixed",left:pos.left,top:pos.top,width:300,zIndex:80,background:"#fff",border:"1px solid #e2e8f0",borderRadius:10,boxShadow:"0 16px 40px rgba(15,23,42,0.18)",padding:"12px 12px 14px"}}>
+          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}><span style={{font:"500 13px/18px Roboto",color:"#0f172a"}}>Days Remaining</span><button type="button" onClick={()=>setOpen(false)} style={{border:"none",background:"transparent",cursor:"pointer",color:"#64748b",fontSize:14,lineHeight:1}}>✕</button></div>
+          <F2FDaysRange from={rng.from} to={rng.to} onChange={setRange} />
+        </div>}
+      </div>}
+    </div>
+  );
+}
+
+function F2FFilterPopover({ fields, rows, initial, onApply, onClose }) {
+  const [draft, setDraft] = useF(()=> initial && initial.length ? initial.map(f=>({ field:f.field, values:[...f.values] })) : [{ field:"", values:[] }]);
+  const ref = React.useRef(null);
+  React.useEffect(()=>{ const h=(e)=>{ if(e.target.closest && e.target.closest("[data-fv-float]")) return; if(ref.current && !ref.current.contains(e.target)) onClose(); }; document.addEventListener("mousedown",h); return ()=>document.removeEventListener("mousedown",h); },[]);
+  const optionsFor = k => k ? ((fields.find(f=>f.key===k)||{}).options || [...new Set(rows.map(r=>r[k]).filter(v=>v && v!=="-" && v!=="—"))].sort((a,b)=>String(a).localeCompare(String(b)))) : [];
+  const setRow = (i,patch)=>setDraft(d=>d.map((r,j)=>j===i?{...r,...patch}:r));
+  const removeRow = i=>setDraft(d=>{ const n=d.filter((_,j)=>j!==i); return n.length?n:[{field:"",values:[]}]; });
+  const used = i=>draft.filter((_,j)=>j!==i).map(r=>r.field).filter(Boolean);
+  const canApply = draft.some(r=>r.field && r.values.length);
+  return (
+    <div ref={ref} style={{position:"absolute",top:"calc(100% + 8px)",left:0,width:560,background:"#fff",border:"1px solid #e2e8f0",borderRadius:10,boxShadow:"0 16px 40px rgba(15,23,42,0.18)",zIndex:50}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"14px 18px",borderBottom:"1px solid #eef0f3"}}>
+        <span style={{font:"500 15px/20px Roboto",color:"#0f172a"}}>Filter</span>
+        <button type="button" onClick={onClose} style={{border:"none",background:"transparent",cursor:"pointer",color:"#64748b",fontSize:16,lineHeight:1}}>✕</button>
+      </div>
+      <div style={{padding:"14px 18px",maxHeight:"62vh",overflowY:"auto"}}>
+        <div style={{display:"grid",gridTemplateColumns:"180px 1fr 28px",gap:12,marginBottom:6,font:"500 11px/14px Roboto",color:"#94a3b8"}}><span>Filter Fields</span><span>Filter Value(s)</span><span></span></div>
+        {draft.map((r,i)=>{ const avail = fields.filter(f=>f.key===r.field || !used(i).includes(f.key));
+          return (
+            <div key={i+"-"+r.field} style={{display:"grid",gridTemplateColumns:"180px 1fr 28px",gap:12,alignItems:"start",marginBottom:10}}>
+              <select value={r.field} onChange={e=>setRow(i,{field:e.target.value,values:[]})} style={{height:34,border:"1px solid #cbd5e1",borderRadius:6,padding:"0 8px",font:"400 12px/16px Roboto",color:r.field?"#0f172a":"#94a3b8",background:"#fff",outline:"none"}}>
+                <option value="">Select Field</option>
+                {avail.map(f=><option key={f.key} value={f.key}>{f.label}</option>)}
+              </select>
+              {r.field ? <F2FValueSelect field={r.field} options={optionsFor(r.field)} selected={r.values} onChange={(v)=>setRow(i,{values:v})} />
+                : <div style={{height:34,border:"1px solid #e2e8f0",borderRadius:6,display:"flex",alignItems:"center",padding:"0 8px",font:"400 12px/16px Roboto",color:"#cbd5e1",background:"#f8fafc"}}>Select Value(s) to Filter</div>}
+              <button type="button" onClick={()=>removeRow(i)} title="Remove" style={{border:"none",background:"transparent",cursor:"pointer",height:34,color:"#94a3b8",font:"400 14px/14px Roboto"}}>✕</button>
+            </div>); })}
+        {draft.every(r=>r.field) && draft.length<fields.length && <button type="button" onClick={()=>setDraft(d=>[...d,{field:"",values:[]}])} style={{border:"none",background:"transparent",color:"#2563eb",cursor:"pointer",font:"500 12px/16px Roboto",padding:"2px 0"}}>+ Add filter field</button>}
+      </div>
+      <div style={{display:"flex",justifyContent:"flex-end",gap:12,padding:"12px 18px",borderTop:"1px solid #eef0f3"}}>
+        <button type="button" onClick={()=>setDraft([{field:"",values:[]}])} style={{border:"none",background:"transparent",color:"#333",cursor:"pointer",font:"500 13px/18px Roboto"}}>Reset</button>
+        <button type="button" disabled={!canApply} onClick={()=>onApply(draft.filter(r=>r.field && r.values.length))} style={{border:"none",borderRadius:6,padding:"7px 16px",font:"500 13px/18px Roboto",cursor:canApply?"pointer":"not-allowed",background:canApply?"#2563eb":"#e2e8f0",color:canApply?"#fff":"#94a3b8"}}>Apply Filter</button>
+      </div>
+    </div>
+  );
+}
+function f2fInstallFP() {
+  const cur = window.FilterPopover;
+  if (cur && cur.__f2f) return;
+  const X = function FilterPopoverX(props) {
+    if ((props.fields||[]).some(f=>f.custom==="f2fRemain") || !cur) return <F2FFilterPopover {...props} />;
+    return React.createElement(cur, props);
+  };
+  X.__f2f = true;
+  window.FilterPopover = X;
+}
 function F2FAuditRequestView({ review, onExitReview }) {
+  f2fInstallFP(); useF2FOv();
   const [drawerRow, setDrawerRow] = useF(null);
+  const [fuRow, setFuRow] = useF(null);
+  const [resultView, setResultView] = useF(false);
+  const [unmetOnly, setUnmetOnly] = useF(false);
+  useFU();
   const [statusFilter, setStatusFilter] = useF(null);
   const [sourceFilter, setSourceFilter] = useF(null);
   const [atFilter, setAtFilter] = useF(null);
-  const [reasonFilter, setReasonFilter] = useF(null);
   const [searchQ, setSearchQ] = useF("");
   const [fieldFilters, setFieldFilters] = useF([]);
+  const [idsF, setIdsF] = useF(()=>(()=>{const p=window.__v2PendingIds;if(p&&p.kind==="f2f"){window.__v2PendingIds=null;return p;}return null;})());
   const [reviewed, setReviewed] = useF({});
-  const [approved, setApproved] = useF({});
+  const [f2fLayouts, setF2fLayouts] = useF(()=>window.__f2fColLayouts || { std:F2F_DEFAULT_LAYOUT, rev:F2F_DEFAULT_LAYOUT });
+  const [colCfg, setColCfg] = useF(false);
+  React.useEffect(()=>{ const h=()=>{ const s=(window.__colLayouts||{})["F2F Audit|Request View"]; if(s) setF2fLayouts({ std:{...F2F_DEFAULT_LAYOUT,...s.std}, rev:{...F2F_DEFAULT_LAYOUT,...(s.rev||s.std)} }); }; h(); document.addEventListener("colLayoutsChange",h); return ()=>document.removeEventListener("colLayoutsChange",h); },[]);
   const auditDates = React.useMemo(()=>[...new Set(f2fRows.map(r=>r.auditDate).filter(Boolean))], []);
   const [dateRange, setDateRange] = useF({ start:"06/01/25", end:"08/12/25" });
   const toTime = (d)=>{ const [m,dd,y] = d.split("/").map(Number); return new Date(2000+y, m-1, dd).getTime(); };
@@ -383,11 +1260,12 @@ function F2FAuditRequestView({ review, onExitReview }) {
   const atMap = { completed:"complete", warning:"incomplete", inprogress:"inprogress" };
 
   const searched = React.useMemo(()=>{
-    let out = dateRange ? f2fRows.filter(r=>{ if (!r.auditDate) return true; const t=toTime(r.auditDate); return t>=toTime(dateRange.start) && t<=toTime(dateRange.end); }) : f2fRows;
-    if (fieldFilters.length) out = out.filter(r=>fieldFilters.every(f=>f.values.includes(r[f.field])));
+    const all = f2fRows.filter(r=>!idsF||idsF.ids.includes((r.id||(r.mrn+"|"+r.name+"|"+(r.auditDate||r.trigger||""))))).map(f2fEff).map(r=>({ ...r, fuStatus:f2fFuStatus(r) }));
+    let out = (dateRange && !idsF) ? all.filter(r=>{ if (!r.auditDate) return true; const t=toTime(r.auditDate); return t>=toTime(dateRange.start) && t<=toTime(dateRange.end); }) : all;
+    if (fieldFilters.length) out = out.filter(r=>fieldFilters.every(f=>f.field==="remain" ? f2fRemainMatch(r,f.values) : f.field==="fuStatus" ? f2fFuMatch(r,f.values) : f.values.includes(r[f.field])));
     if (searchQ) { const q=searchQ.toLowerCase(); out = out.filter(r=>[r.name,r.mrn,r.auditor].join(" ").toLowerCase().includes(q)); }
     return out;
-  }, [dateRange, fieldFilters, searchQ]);
+  }, [idsF, dateRange, fieldFilters, searchQ, JSON.stringify(fuData), Object.keys(F2F_OVS).map(k=>F2F_OVS[k]).join("|")]);
   const atScoped = atFilter ? searched.filter(r=>r.at===atMap[atFilter]) : searched;
   const statusScoped = statusFilter && statusFilter!=="all" ? searched.filter(r=>f2fBizOf(r)===statusFilter) : searched;
   const src = (r)=>r.source||"ai";
@@ -410,45 +1288,154 @@ function F2FAuditRequestView({ review, onExitReview }) {
     },
   };
   let rows = statusScoped;
-  if (sourceFilter && sourceFilter.status===statusFilter) rows = rows.filter(r=>sourceFilter.sources.includes(src(r)));
+  if (sourceFilter && sourceFilter.status===statusFilter && sourceFilter.params && sourceFilter.params.length) rows = rows.filter(r=>{ const ps=f2fParamStatus(f2fEff(r)); return !!ps && sourceFilter.params.some(k=>ps[F2F_PARAMS.findIndex(p=>p.k===k)]===statusFilter); });
+  if (sourceFilter && sourceFilter.status===statusFilter) rows = rows.filter(r=>sourceFilter.sources.includes(src(r)) && (!sourceFilter.reasons.length || f2fReasons(r).some(x=>sourceFilter.reasons.includes(x))));
   if (atFilter) rows = rows.filter(r=>r.at===atMap[atFilter]);
-  if (review) rows = rows.filter(r=>f2fBizOf(r)!=="met" && !(reviewed[f2fKey(r)] && approved[f2fKey(r)]));
+  if (unmetOnly) rows = rows.filter(r=>{ const ps=f2fParamStatus(f2fEff(r)); return !!ps && ps.indexOf("unmet")>=0; });
+  if (review) rows = rows.filter(r=>(idsF || f2fBizOf(r)!=="met" || !!f2fFuDue(r)) && !reviewed[f2fKey(r)]);
 
   const chips = [];
+  if (idsF) chips.push(...window.v2IdsChips(idsF,setIdsF,rows.length,review));
   if (statusFilter) { const s=F2F_STATUS.find(x=>x.id===statusFilter); chips.push({ id:"status", label:`F2F Status: ${s?s.label:statusFilter}`, onRemove:()=>{ setStatusFilter(null); setSourceFilter(null); } }); }
   if (atFilter) { const l={ completed:"Completed", warning:"Needs Attention", inprogress:"In Progress" }; chips.push({ id:"at", label:`AT Status: ${l[atFilter]}`, onRemove:()=>setAtFilter(null) }); }
-  if (review) [{ id:"rv-unmet", label:"F2F Requirements: Not Met / Exception" },{ id:"rv-nr", label:"Reviewed & Approved : Not Both Checked" }].forEach(c=>chips.push({ ...c, onRemove:()=>onExitReview&&onExitReview() }));
+  if (review && !idsF) [{ id:"rv-unmet", label:"F2F Requirements: Not Met / Exception" },{ id:"rv-fu", label:"Follow-up Date: Set" },{ id:"rv-nr", label:"Reviewed : Not Reviewed" }].forEach(c=>chips.push({ ...c, onRemove:()=>onExitReview&&onExitReview() }));
 
   return (
     <div style={{background:"#fff"}}>
-      <ERVFilterBar chips={chips} filterFields={F2F_FILTER_FIELDS} filterRows={f2fRows} fieldFilters={fieldFilters} onFieldFilters={setFieldFilters}
+      <ERVFilterBar chips={chips} filterFields={F2F_FILTER_FIELDS} filterRows={f2fRows.map(r=>({ ...r, fuStatus:f2fFuStatus(r) }))} fieldFilters={fieldFilters} onFieldFilters={setFieldFilters}
         datePicker={{label:"Audit Date", value:dateRange, available:auditDates, onChange:(d)=>setDateRange(d)}}
-        onClearFilters={review ? (()=>onExitReview&&onExitReview()) : null} searchValue={searchQ} onSearch={setSearchQ} />
+        onClearFilters={(review||idsF) ? (()=>{ setIdsF(null); if(review && onExitReview) onExitReview(); }) : null} searchValue={searchQ} onSearch={setSearchQ} />
       <div style={{padding:"20px 24px 0",display:"flex",alignItems:"flex-start",gap:32,flexWrap:"wrap"}}>
-        <div style={{flex:"1 1 380px",minWidth:0}}><F2FTitleCluster /></div>
+        <div style={{flex:"1 1 380px",minWidth:0}}><F2FTitleCluster result={resultView} onResult={(v)=>{ setResultView(v); setSourceFilter(sf=>sf&&sf.params?null:sf); }} unmetOnly={unmetOnly} onUnmet={setUnmetOnly} /></div>
         <div style={{flex:"1 1 640px",minWidth:0}}>
-          <F2FStatusStrip counts={counts} active={statusFilter} onPick={(v)=>{ setStatusFilter(v); if(!v) setSourceFilter(null); }} anyFilter={!!(statusFilter||atFilter)} onReset={()=>{ setStatusFilter(null); setAtFilter(null); setReasonFilter(null); setSourceFilter(null); }} sourceFilter={sourceFilter} onSourceFilter={setSourceFilter} />
+          <F2FStatusStrip result={resultView} counts={counts} active={statusFilter} onPick={(v)=>{ setStatusFilter(v); if(!v) setSourceFilter(null); }} anyFilter={!!(statusFilter||atFilter)} onReset={()=>{ setStatusFilter(null); setAtFilter(null); setSourceFilter(null); }} sourceFilter={sourceFilter} onSourceFilter={setSourceFilter} reasonRows={atScoped} />
         </div>
       </div>
       <div style={{padding:"8px 24px",display:"flex",justifyContent:"flex-end",position:"relative",top:-8}}>
         <PBAutomationStatus counts={counts} atFilter={atFilter} onFilter={setAtFilter} />
       </div>
-      <F2FAuditTable rows={rows} onView={setDrawerRow} reviewed={reviewed} onReviewed={(k)=>setReviewed(m=>({ ...m, [k]:!m[k] }))} approved={approved} onApproved={(k)=>setApproved(m=>({ ...m, [k]:!m[k] }))} />
+      <F2FAuditTable linkName={resultView} rows={rows} cols={f2fLayoutCols(review ? f2fLayouts.rev : f2fLayouts.std, resultView)} onSettings={()=>setColCfg(true)} onView={setDrawerRow} onFollow={(r,el)=>{ window.__fuOpenNotes=true; setDrawerRow(r); }} fuKey={fuRow?f2fKey(fuRow):null} reviewed={reviewed} onReviewed={(k)=>setReviewed(m=>({ ...m, [k]:!m[k] }))} />
       {drawerRow && <F2FDetailDrawer row={drawerRow} onClose={()=>setDrawerRow(null)} />}
+      {fuRow && <F2FNotesSlider key={f2fKey(fuRow)} row={fuRow} onClose={()=>setFuRow(null)} />}
+      {colCfg && window.RCDColumnSettings && <window.RCDColumnSettings cols={F2F_COLS.filter(c=>!c.group)} layout={f2fEffLayout(f2fLayouts.std)} reviewLayout={f2fEffLayout(f2fLayouts.rev)} initialTab={review?"rev":"std"} defaults={F2F_DEFAULT_LAYOUT} homeMenu="F2F Audit" homeSub="Request View" onClose={()=>setColCfg(false)} onApply={(l)=>{ window.__f2fColLayouts = { std:l.std, rev:l.rev }; setF2fLayouts({ std:l.std, rev:l.rev }); setColCfg(false); }} />}
+    </div>
+  );
+}
+
+const F2F_AL_COLS = [
+  { key:"ref", label:"Ref ID", w:"minmax(100px,1fr)", sort:true },
+  { key:"mrn", label:"MRN", w:"minmax(110px,1fr)", sort:true },
+  { key:"name", label:"Patient Name", w:"minmax(110px,1fr)", sort:true },
+  { key:"trigger", label:"Audit Type", w:"minmax(90px,0.85fr)", sort:true },
+  { key:"ts", label:"Start Time", w:"minmax(100px,0.95fr)", sort:true },
+  { key:"te", label:"End Time", w:"minmax(100px,0.95fr)", sort:true },
+  { key:"status", label:"AT Status", w:"104px", sort:false, align:"center" },
+  { key:"reason", label:"Reason", w:"minmax(160px,1.5fr)", sort:false },
+  { key:"haltedAt", label:"Execution halted at", w:"minmax(125px,1.15fr)", sort:false },
+  { key:"action", label:"Action required", w:"minmax(120px,1.1fr)", sort:false },
+  { key:"rerun", label:"Rerun", w:"90px", sort:false, align:"center" },
+];
+const F2F_AL_GRID = F2F_AL_COLS.map(c=>c.w).join(" ");
+const F2F_AL_MIN_WIDTH = 1250;
+function F2FALHeader({ sortKey, sortDir, onSort }) {
+  return (
+    <div style={{display:"grid",gridTemplateColumns:F2F_AL_GRID,alignItems:"stretch",background:"#f8fafc",borderBottom:"1px solid #e2e8f0",minHeight:44,minWidth:F2F_AL_MIN_WIDTH,padding:"0 12px",gap:6}}>
+      {F2F_AL_COLS.map(c=>(
+        <div key={c.key} onClick={c.sort?()=>onSort(c.key):undefined}
+          style={{display:"flex",alignItems:"center",justifyContent:c.align==="center"?"center":"flex-start",gap:3,font:"500 11px/14px Roboto",color:"#64748b",cursor:c.sort?"pointer":"default",userSelect:"none",overflow:"hidden",padding:"4px 2px",whiteSpace:"normal",textWrap:"pretty",...(c.key==="rerun"?{position:"sticky",right:-12,background:"#f8fafc",boxShadow:"-8px 0 8px -6px rgba(15,23,42,.14)",paddingRight:14,zIndex:3}:null)}}>
+          {c.sort&&<ARVSortArrows active={sortKey===c.key} dir={sortDir} />}
+          {c.label}
+        </div>
+      ))}
+    </div>
+  );
+}
+function F2FALRow({ row, onRerun }) {
+  const cell = {font:"500 12px/16px Roboto",color:"#333333",display:"flex",alignItems:"center",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",minWidth:0,padding:"0 2px"};
+  const wrapCell = {font:"400 12px/16px Roboto",color:"#334155",display:"flex",alignItems:"center",minWidth:0,padding:"0 2px",whiteSpace:"normal",overflowWrap:"anywhere",textWrap:"pretty"};
+  const R_ = window.__resources||{};
+  const AT_ICON = { completed:R_.atCompleted||"icons/at-completed.png", "needs-attention":R_.atNeedsAttention||"icons/at-needs-attention.png", "in-progress":R_.atInProgress||"icons/at-in-progress.png" };
+  const AT_LABEL = { completed:"Complete", "needs-attention":"Incomplete", "in-progress":"In Progress" };
+  const att = row.status==="needs-attention", busy = row.status==="in-progress";
+  return (
+    <div style={{display:"grid",gridTemplateColumns:F2F_AL_GRID,alignItems:"center",minHeight:52,minWidth:F2F_AL_MIN_WIDTH,padding:"6px 12px",border:"1px solid #e2e8f0",borderRadius:6,marginBottom:6,background:"#fff",boxShadow:"0 1px 2px rgba(15,23,42,0.03)",gap:6,position:"relative"}}>
+      <div style={{position:"absolute",left:8,top:8,bottom:8,width:3,background:"#A66092",borderRadius:2}}></div>
+      <div style={{...cell,color:"#2563eb",paddingLeft:18}}>{row.ref}</div>
+      <div style={cell}>{row.mrn}</div>
+      <div style={cell}>{row.name}</div>
+      <div style={cell}>{row.trigger}</div>
+      <div style={cell}>{row.ts}</div>
+      <div style={cell}>{row.te}</div>
+      <div style={{...cell,justifyContent:"center",gap:6}}><img src={AT_ICON[row.status]} alt="" style={{width:18,height:18,objectFit:"contain"}} />{AT_LABEL[row.status]}</div>
+      <div style={{...wrapCell,color:att?"#D6392C":"#94a3b8"}}>{row.reason}</div>
+      <div style={{...wrapCell,color:att?"#334155":"#94a3b8"}}>{row.haltedAt}</div>
+      <div style={{...wrapCell,color:att?"#334155":"#94a3b8"}}>{row.action}</div>
+      <div style={{...cell,justifyContent:"center",position:"sticky",right:-12,background:"#fff",boxShadow:"-8px 0 8px -6px rgba(15,23,42,.14)",paddingRight:14,zIndex:2}}>
+        
+        <span title={row.rerunCount+(row.rerunCount===1?" rerun":" reruns")+" so far"} style={{minWidth:24,height:22,padding:"0 6px",boxSizing:"border-box",borderRadius:10,background:row.rerunCount?"#E6F4FF":"#f1f5f9",color:row.rerunCount?"#1677FF":"#94a3b8",font:"500 12px/22px Roboto",textAlign:"center"}}>{String(row.rerunCount).padStart(2,"0")}</span>
+      </div>
+    </div>
+  );
+}
+function F2FCenterAutomationLogView({ rows }) {
+  const [cardFilter, setCardFilter] = useF(null);
+  const [searchQ, setSearchQ] = useF("");
+  const [sortKey, setSortKey] = useF(null);
+  const [sortDir, setSortDir] = useF("asc");
+  const [reruns, setReruns] = useF({});
+  const handleSort = (k)=>{ if(sortKey===k) setSortDir(d=>d==="asc"?"desc":"asc"); else { setSortKey(k); setSortDir("asc"); } };
+  useF2FOv();
+  const base = React.useMemo(()=>rows.map(f2fEff).map((r,i)=>{
+    const biz = f2fBizOf(r), rr = reruns[i];
+    const cnt = (rr||0) + (biz==="met" ? 0 : i%3);
+    const status = rr ? "in-progress" : biz==="met" ? "completed" : biz==="delayed" ? "in-progress" : "needs-attention";
+    const att = status==="needs-attention";
+    return { ...r, _i:i, ref:"REFF2"+String(r.mrn||"0000").slice(-6)+String(i+1).padStart(2,"0"), status, rerunCount:cnt, trigger:r.trigger||"485",
+      ts:(r.auditDate||"")+" 09:04 AM", te:status==="in-progress"?"—":(r.auditDate||"")+" 09:11 AM",
+      reason:att?(biz==="unmet"?"F2F encounter requirements not met":"Unable to fetch documentation for audit"):"—",
+      haltedAt:att?"Validate F2F encounter against rules":"—", action:att?"Audit the record manually":"—" };
+  }),[rows,reruns]);
+  const activeCard = cardFilter ? PB_AL_SUMMARY_CARDS.find(c=>c.id===cardFilter) : null;
+  const searched = searchQ ? base.filter(r=>[r.name,r.mrn,r.ref].join(" ").toLowerCase().includes(searchQ.toLowerCase())) : base;
+  const scoped = activeCard ? searched.filter(activeCard.match) : searched;
+  const list = sortKey ? [...scoped].sort((a,b)=>{ const av=String(a[sortKey]||""), bv=String(b[sortKey]||""); return sortDir==="asc"?av.localeCompare(bv):bv.localeCompare(av); }) : scoped;
+  return (
+    <div style={{background:"#fff",minHeight:"100%"}}>
+      <ARVFilterBarChips hideSearch={false} searchValue={searchQ} onSearch={setSearchQ} filterFields={[]} filterRows={base} fieldFilters={[]} onFieldFilters={()=>{}} />
+      <div style={{padding:"20px 32px 0"}}>
+        <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:24,flexWrap:"wrap",marginBottom:12}}>
+          <div>
+            <div style={{font:"600 18px/24px Roboto",color:"#0f172a"}}>Automation Log</div>
+            <div style={{font:"400 13px/18px Roboto",color:"#3A424A",marginTop:8}}>Transaction Status of Face to Face Workflows</div>
+          </div>
+          <PBALSummaryStrip rows={base} activeCard={cardFilter} onPick={setCardFilter} />
+        </div>
+        <div className="pb-thin-scroll" style={{overflow:"auto",maxHeight:"calc(100vh - 300px)",paddingBottom:10}}>
+          <div style={{minWidth:F2F_AL_MIN_WIDTH}}>
+            <div style={{position:"sticky",top:0,zIndex:4}}><F2FALHeader sortKey={sortKey} sortDir={sortDir} onSort={handleSort} /></div>
+            <div style={{paddingTop:8}}>
+              {list.length===0
+                ? <div style={{padding:"48px 24px",textAlign:"center",font:"400 13px/18px Roboto",color:"#94a3b8",border:"1px solid #e2e8f0",borderRadius:6,background:"#fff"}}>No records match the current filters.</div>
+                : list.map(r=><F2FALRow key={r._i} row={r} onRerun={(x)=>setReruns(m=>({...m,[x._i]:(m[x._i]||0)+1}))} />)}
+              <div style={{padding:"12px 0",font:"400 12px/16px Roboto",color:"#94a3b8",textAlign:"center"}}>End of list — {list.length} of {base.length} records shown</div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
 
 function F2FAuditSection({ sub, onSub }) {
-  const subTabs = [{ label:"F2F Encounter Audit View", icon:"☰" }, { label:"Automation Log", icon:"" }, { label:"Order Management", icon:"" }];
-  const [review, setReview] = useF(false);
+  const subTabs = [{ label:"F2F Encounter Audit View", icon:"☰" }, { label:"Automation Log", icon:"" }];
+  const [review, setReview] = useF(()=>window.__v2TakeReview?window.__v2TakeReview():false);
   const s = sub||0;
   return (
     <div>
       <SectionBand title="Face-To Face Encounter Audit Center" subTabs={subTabs} activeSub={s} onSub={onSub} showReview={true} review={review} onReview={()=>setReview(v=>!v)} />
       {s===0
         ? <F2FAuditRequestView review={review} onExitReview={()=>setReview(false)} />
-        : <div style={{padding:60,textAlign:"center",color:"#94a3b8",font:"400 14px/20px Roboto"}}>{subTabs[s].label} — coming soon</div>}
+        : <F2FCenterAutomationLogView rows={f2fRows} />}
     </div>
   );
 }
@@ -642,48 +1629,6 @@ const PB_SUBSTATUS_OPTS = [ {id:"ai", label:"AI Processed"}, {id:"override", lab
 const pbPad2 = (n)=>String(n).padStart(2,"0");
 // Automation status is independent of the business result — a record can be
 // AT-complete and still have unmet audit requirements.
-const PB_REASON_GROUPS = [
-  { id:"terminated", label:"Terminated", note:"Business Exception", reasons:["Unable to fetch documentation for audit","Face-to-face encounter date missing","Physician signature not found on 485 order"] },
-  { id:"failed", label:"Failed", note:"Technical Exception", reasons:["HCHB session timed out during audit","Unable to download 485 order from HCHB"] },
-];
-const PB_ALL_REASONS = PB_REASON_GROUPS.flatMap(g=>g.reasons);
-function pbReasonsOf(r) {
-  if (pbAtOf(r)!=="incomplete") return [];
-  const k = pbRowKey(r); let h = 0; for (let i=0;i<k.length;i++) h = (h*31 + k.charCodeAt(i)) >>> 0;
-  const n = 1 + (h % 3), start = (h>>3) % PB_ALL_REASONS.length;
-  return Array.from({length:n}, (_,i)=>PB_ALL_REASONS[(start+i)%PB_ALL_REASONS.length]);
-}
-function PBIncompleteMenu({ selected, onApply, onClose }) {
-  const [checked, setChecked] = useF(()=>{ const m={}; PB_ALL_REASONS.forEach(l=>m[l]= selected&&selected.length ? selected.includes(l) : true); return m; });
-  const [open, setOpen] = useF({terminated:true, failed:true});
-  const allOn = PB_ALL_REASONS.every(l=>checked[l]);
-  const toggleAll = ()=>{ const m={}; PB_ALL_REASONS.forEach(l=>m[l]=!allOn); setChecked(m); };
-  const gOn = g=>g.reasons.every(l=>checked[l]);
-  const toggleG = g=>{ const v=!gOn(g); setChecked(c=>{ const m={...c}; g.reasons.forEach(l=>m[l]=v); return m; }); };
-  const box = (on)=>(<span style={{display:"inline-flex",alignItems:"center",justifyContent:"center",width:16,height:16,borderRadius:3,border:"1px solid "+(on?"#2563eb":"#cbd5e1"),background:on?"#2563eb":"#fff",flexShrink:0}}>{on && <span style={{color:"#fff",fontSize:11,fontWeight:700,lineHeight:1}}>✓</span>}</span>);
-  const chosen = PB_ALL_REASONS.filter(l=>checked[l]);
-  return (
-    <div onClick={(e)=>e.stopPropagation()} style={{position:"absolute",top:"100%",right:0,marginTop:8,background:"#fff",border:"1px solid #e2e8f0",borderRadius:10,boxShadow:"0 16px 40px rgba(15,23,42,0.18)",width:440,zIndex:60,overflow:"hidden",textAlign:"left"}}>
-      <label onClick={toggleAll} style={{display:"flex",alignItems:"center",gap:10,padding:"14px 18px",borderBottom:"1px solid #f1f5f9",cursor:"pointer",font:"600 14px/18px Roboto",color:"#2563eb"}}>{box(allOn)} Select All /Unselect All</label>
-      <div style={{maxHeight:420,overflow:"auto"}}>
-        {PB_REASON_GROUPS.map(g=>(
-          <div key={g.id}>
-            <div style={{display:"flex",alignItems:"center",gap:10,padding:"12px 18px",background:"#f7f9fc",borderTop:"1px solid #f1f5f9"}}>
-              <span onClick={()=>setOpen(o=>({...o,[g.id]:!o[g.id]}))} style={{display:"inline-flex",cursor:"pointer",transition:"transform .15s",transform:open[g.id]?"none":"rotate(-90deg)"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M5 8 L19 8 L12 17 Z" fill="currentColor" /></svg></span>
-              <label onClick={()=>toggleG(g)} style={{display:"inline-flex",alignItems:"center",gap:10,cursor:"pointer"}}>{box(gOn(g))}<span style={{font:"500 14px/18px Roboto",color:"#1f2937"}}>{g.label}</span><span style={{font:"400 12px/16px Roboto",color:"#94a3b8"}}>- {g.note}</span></label>
-            </div>
-            {open[g.id] && g.reasons.map(l=>(
-              <label key={l} onClick={()=>setChecked(c=>({...c,[l]:!c[l]}))} style={{display:"flex",alignItems:"center",gap:8,padding:"10px 18px 10px 42px",cursor:"pointer"}}>{box(!!checked[l])}<span style={{font:"400 13px/17px Roboto",color:"#334155"}}>{l}</span></label>
-            ))}
-          </div>
-        ))}
-      </div>
-      <div style={{display:"flex",justifyContent:"flex-end",padding:"12px 18px",borderTop:"1px solid #f1f5f9"}}>
-        <button type="button" onClick={()=>{ onApply(chosen.length===PB_ALL_REASONS.length?null:chosen); onClose(); }} style={{background:"#2563eb",border:"none",borderRadius:6,padding:"7px 16px",font:"500 13px/18px Roboto",color:"#fff",cursor:"pointer"}}>Show Records</button>
-      </div>
-    </div>
-  );
-}
 function pbAtOf(r) { return r.at || (r.met ? "complete" : "incomplete"); }
 // Business status buckets are mutually exclusive and sum to All Records:
 // a record whose documentation never synced could not be audited at all.
@@ -806,11 +1751,8 @@ function PBStatusStrip({ counts, activeStatus, onPick, anyFilter, onReset, sourc
   );
 }
 
-function PBAutomationStatus({ counts, atFilter, onFilter, reasonFilter, onReasonFilter }) {
+function PBAutomationStatus({ counts, atFilter, onFilter }) {
   const at = counts.at;
-  const [menu, setMenu] = useF(false);
-  const wrapRef = React.useRef(null);
-  React.useEffect(()=>{ if(!menu) return; const h=(e)=>{ if(wrapRef.current && !wrapRef.current.contains(e.target)) setMenu(false); }; document.addEventListener("mousedown",h); return ()=>document.removeEventListener("mousedown",h); },[menu]);
   const items = [
     { id:"completed",  label:"Complete",       n:at.completed,  icon:(window.__resources&&window.__resources.atCompleted)||"icons/at-completed.png" },
     { id:"warning",    label:"Incomplete",     n:at.needsAttn,  icon:(window.__resources&&window.__resources.atNeedsAttention)||"icons/at-needs-attention.png" },
@@ -825,18 +1767,12 @@ function PBAutomationStatus({ counts, atFilter, onFilter, reasonFilter, onReason
         return (
           <React.Fragment key={s.id}>
             {i>0 && <span style={{width:1,height:18,background:"#e2e8f0",margin:"0 12px"}}></span>}
-            <button type="button" onClick={()=>{ if(active && s.id==="warning") onReasonFilter && onReasonFilter(null); onFilter(active?null:s.id); }} title={`Filter: ${s.label}`}
+            <button type="button" onClick={()=>onFilter(active?null:s.id)} title={`Filter: ${s.label}`}
               style={{background:"transparent",border:"none",cursor:"pointer",display:"inline-flex",alignItems:"center",gap:8,padding:"2px 6px",borderRadius:4,opacity:dim?0.4:1,transition:"opacity .12s"}}>
               <img src={s.icon} alt="" style={{width:18,height:18,objectFit:"contain"}} />
               <span style={{color:"#0f172a",fontSize:14}}>{s.label}</span>
               <span style={{fontWeight:600,color:"#0f172a",fontSize:15}}>{s.n}</span>
             </button>
-            {s.id==="warning" && (
-              <span ref={wrapRef} style={{position:"relative",display:"inline-flex"}}>
-                <button type="button" title="Incomplete reasons" onClick={()=>setMenu(m=>!m)} style={{width:18,height:18,display:"inline-flex",alignItems:"center",justifyContent:"center",border:"none",background:"transparent",cursor:"pointer",color:"#2563eb",padding:0}}><svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M5 8 L19 8 L12 17 Z" fill="currentColor" /></svg></button>
-                {menu && <PBIncompleteMenu selected={reasonFilter} onApply={(r)=>{ onReasonFilter(r); onFilter("warning"); }} onClose={()=>setMenu(false)} />}
-              </span>
-            )}
           </React.Fragment>
         );
       })}
@@ -855,9 +1791,9 @@ function PreBillRequestView({ review, onExitReview, onOpenLog, openRow, onOpenRo
   React.useEffect(()=>{ if (openRow) { setDrawerRow(openRow); onOpenRowConsumed && onOpenRowConsumed(); } }, [openRow]);
   const [statusFilter, setStatusFilter] = useF(null);
   const [atFilter, setAtFilter] = useF(null);
-  const [reasonFilter, setReasonFilter] = useF(null);
   const [searchQ, setSearchQ] = useF("");
   const [fieldFilters, setFieldFilters] = useF([]);
+  const [idsF, setIdsF] = useF(()=>(()=>{const p=window.__v2PendingIds;if(p&&p.kind==="prebill"){window.__v2PendingIds=null;return p;}return null;})());
   // audit date defaults to the last 7 days of audit activity in the data
   const auditDates = React.useMemo(()=>[...new Set(pbRows.map(r=>r.auditDate))], []);
   const toTime = (d)=>{ const [m,dd,y] = d.split("/").map(Number); return new Date(2000+y, m-1, dd).getTime(); };
@@ -876,40 +1812,41 @@ function PreBillRequestView({ review, onExitReview, onOpenLog, openRow, onOpenRo
   const toggleReviewed = (k)=>{ setReviewedSet(s=>({...s,[k]:!s[k]})); setAutoReviewed(m=>{ const n={...m}; delete n[k]; return n; }); };
 
   const searched = React.useMemo(()=>{
-    const dated = dateRange ? liveRows.filter(r=>{ const t=toTime(r.auditDate); return t>=toTime(dateRange.start) && t<=toTime(dateRange.end); }) : liveRows;
+    const dated = idsF ? liveRows.filter(r=>idsF.ids.includes((r.id||(r.mrn+"|"+r.name+"|"+(r.auditDate||r.trigger||""))))) : (dateRange ? liveRows.filter(r=>{ const t=toTime(r.auditDate); return t>=toTime(dateRange.start) && t<=toTime(dateRange.end); }) : liveRows);
     const scoped = fieldFilters.length ? dated.filter(r => fieldFilters.every(f => f.values.includes(r[f.field]))) : dated;
     if (!searchQ) return scoped;
     const q = searchQ.toLowerCase();
     return scoped.filter(r=>[r.name,r.mrn,r.agent].join(" ").toLowerCase().includes(q));
-  }, [fieldFilters, searchQ, dateRange, liveRows]);
+  }, [idsF, fieldFilters, searchQ, dateRange, liveRows]);
   const atScope = (list)=>{
     if (atFilter === "completed") return list.filter(r=>pbAtOf(r)==="complete");
-    if (atFilter === "warning") return list.filter(r=>pbAtOf(r)==="incomplete" && (!reasonFilter || pbReasonsOf(r).some(x=>reasonFilter.includes(x))));
+    if (atFilter === "warning") return list.filter(r=>pbAtOf(r)==="incomplete");
     if (atFilter === "inprogress") return list.filter(r=>pbAtOf(r)==="inprogress");
     return list;
   };
-  const counts = React.useMemo(()=>pbCounts(atScope(searched), statusFilter), [searched, statusFilter, atFilter, reasonFilter]);
+  const counts = React.useMemo(()=>pbCounts(atScope(searched), statusFilter), [searched, statusFilter, atFilter]);
   const [sourceFilter, setSourceFilter] = useF(null);
   const rows = React.useMemo(()=>{
     let out = pbFilterByStatus(searched, statusFilter);
     if (sourceFilter && sourceFilter.status===statusFilter) out = out.filter(r=>sourceFilter.sources.includes(r.source));
     if (atFilter === "completed") out = out.filter(r=>pbAtOf(r)==="complete");
-    if (atFilter === "warning") out = out.filter(r=>pbAtOf(r)==="incomplete" && (!reasonFilter || pbReasonsOf(r).some(x=>reasonFilter.includes(x))));
+    if (atFilter === "warning") out = out.filter(r=>pbAtOf(r)==="incomplete");
     if (atFilter === "inprogress") out = out.filter(r=>pbAtOf(r)==="inprogress");
-    if (review) out = out.filter((r,i)=>(!r.met || r.pct<100) && !reviewedSet[pbRowKey(r)]);
+    if (review) out = out.filter((r,i)=>(idsF || !r.met || r.pct<100) && !reviewedSet[pbRowKey(r)]);
     return out;
-  }, [searched, statusFilter, atFilter, reasonFilter, review, reviewedSet]);
+  }, [searched, statusFilter, atFilter, review, reviewedSet]);
 
   const chips = [];
+  if (idsF) chips.push(...window.v2IdsChips(idsF,setIdsF,rows.length,review));
   if (statusFilter) {
     const s = PB_STATUS.find(x=>x.id===statusFilter);
     chips.push({ id:"status", label:`Audit Result: ${s?s.label:statusFilter}`, onRemove:()=>setStatusFilter(null) });
   }
   if (atFilter) {
     const labels = { completed:"Complete", warning:"Incomplete", inprogress:"In Progress" };
-    chips.push({ id:"at", label:`AT Status: ${labels[atFilter]}${atFilter==="warning"&&reasonFilter?" ("+reasonFilter.length+" reasons)":""}`, onRemove:()=>{ setAtFilter(null); setReasonFilter(null); } });
+    chips.push({ id:"at", label:`AT Status: ${labels[atFilter]}`, onRemove:()=>setAtFilter(null) });
   }
-  if (review) {
+  if (review && !idsF) {
     [{ id:"rv-unmet", label:"Audit Result: Requirements Unmet" },{ id:"rv-nr", label:"Reviewed : Not Reviewed" }]
       .forEach(c=>chips.push({ ...c, onRemove:()=>onExitReview&&onExitReview() }));
   }
@@ -918,15 +1855,15 @@ function PreBillRequestView({ review, onExitReview, onOpenLog, openRow, onOpenRo
     <div style={{background:"#fff"}}>
       <ERVFilterBar chips={chips} filterFields={PB_FILTER_FIELDS} filterRows={pbRows} fieldFilters={fieldFilters} onFieldFilters={setFieldFilters}
         datePicker={{label:"Audit Date", value:dateRange, available:auditDates, onChange:(d)=>setDateRange(d)}}
-        onClearFilters={review ? (()=>onExitReview&&onExitReview()) : null} searchValue={searchQ} onSearch={setSearchQ} />
+        onClearFilters={(review||idsF) ? (()=>{ setIdsF(null); if(review && onExitReview) onExitReview(); }) : null} searchValue={searchQ} onSearch={setSearchQ} />
       <div style={{padding:"20px 24px 0",display:"flex",alignItems:"flex-start",gap:32,flexWrap:"wrap"}}>
         <div style={{flex:"1 1 380px",minWidth:0}}><PBTitleCluster /></div>
         <div style={{flex:"1 1 640px",minWidth:0}}>
-          <PBStatusStrip counts={counts} activeStatus={statusFilter} onPick={(v)=>{ setStatusFilter(v); if(!v) setSourceFilter(null); }} anyFilter={!!(statusFilter||atFilter)} onReset={()=>{ setStatusFilter(null); setAtFilter(null); setReasonFilter(null); setSourceFilter(null); }} sourceFilter={sourceFilter} onSourceFilter={setSourceFilter} />
+          <PBStatusStrip counts={counts} activeStatus={statusFilter} onPick={(v)=>{ setStatusFilter(v); if(!v) setSourceFilter(null); }} anyFilter={!!(statusFilter||atFilter)} onReset={()=>{ setStatusFilter(null); setAtFilter(null); setSourceFilter(null); }} sourceFilter={sourceFilter} onSourceFilter={setSourceFilter} />
         </div>
       </div>
       <div style={{padding:"8px 24px",display:"flex",justifyContent:"flex-end",position:"relative",top:-8}}>
-        <PBAutomationStatus counts={counts} atFilter={atFilter} onFilter={(v)=>setAtFilter(v)} reasonFilter={reasonFilter} onReasonFilter={setReasonFilter} />
+        <PBAutomationStatus counts={counts} atFilter={atFilter} onFilter={(v)=>setAtFilter(v)} />
       </div>
       <PreBillAuditGrid rows={rows} onView={setDrawerRow} reviewed={reviewedSet} autoReviewed={autoReviewed} flagCounts={flagCounts} onReviewed={toggleReviewed} />
       {drawerRow && <PBDetailDrawer key={pbRowKey(drawerRow)} row={drawerRow} instant={!!drawerRow._switched} onSwitchAudit={(nx)=>setDrawerRow({ ...nx, _switched:true })} preVerified={!!(reviewedSet[pbRowKey(drawerRow)] || autoReviewed[pbRowKey(drawerRow)])} onClose={()=>setDrawerRow(null)} onOpenLog={onOpenLog} onResultChange={(key,met)=>setMetOverride(m=>({ ...m, [key]:met }))} onAllVerified={(key)=>setAutoReviewed(m=>({ ...m, [key]:true }))} onFlagsChange={(key,count)=>setFlagCounts(m=>({ ...m, [key]:count }))} />}
@@ -1003,6 +1940,37 @@ const PB_DOC_FIELDS = {
 // Which variant of the chart is on screen — set by the drawer from the row's
 // compliance, so a fully-compliant patient's document reads clean.
 let PB_DOC_VARIANT = "unmet";
+function pbQWhy(row, groups, qi, q){
+  const items = pbAnnoGroup(row, groups, qi);
+  const ok = typeof q.met==="boolean" ? q.met : !!(q.pass && q.answer!=null && q.pass.includes(q.answer));
+  if (!items.length) return "No reference found in the documents, so it could not be compared.";
+  const short = (v)=>pbShortValue(v);
+  const seen = new Set(), parts = [];
+  items.forEach(it=>{ const k = it.label+"|"+it.value; if (seen.has(k)) return; seen.add(k); parts.push(it.label+" "+short(it.value)); });
+  if (parts.length===1) return parts[0]+" — "+(ok ? "condition satisfied, met." : "condition not satisfied, unmet.");
+  return parts.slice(0,3).join(" vs ")+" — "+(ok ? "values agree, met." : "values do not agree, unmet.");
+}
+function pbLineInfo(key){
+  const i = key.indexOf("."), doc = key.slice(0,i), fk = key.slice(i+1), f = (PB_DOC_FIELDS[doc]||{})[fk];
+  return f ? { label:f.label, value:String(pbDocValue(f)), doc:(PB_DOCS[doc]||{}).label||doc, page:pbPageOf(doc, fk) } : { label:key, value:"", doc:"", page:null };
+}
+function pbLineText(inf){ return inf.label+" · "+inf.doc+(inf.page?" p."+inf.page:""); }
+let PB_REMAPS = {};
+function pbHL(indicator, groups){
+  const base = pbHighlightFields(indicator, groups), rm = PB_REMAPS[indicator] || {}, out = {};
+  Object.keys(base).forEach(k=>{ const t = rm[k] || k; out[t] = out[t] ? String(out[t]).split(", ").concat(String(base[k]).split(", ")).sort().join(", ") : base[k]; });
+  return out;
+}
+function pbAnnoGroup(row, groups, qi){
+  const map = pbHL(row.indicator, groups), out = [];
+  const q0 = pbSubCriteriaFor(row)[qi] || {}, pn = q0.param || pbParamName(q0.slotLabels || [q0.label]);
+  Object.keys(map).forEach(key=>{
+    const i = key.indexOf("."), doc = key.slice(0,i), fk = key.slice(i+1);
+    const f = (PB_DOC_FIELDS[doc]||{})[fk]; if (!f) return;
+    String(map[key]).split(", ").filter(tg=>parseInt(tg,10)===qi+1).forEach(tg=>out.push({ tag:tg, key, label:pn, fieldLabel:f.label, value:pbDocValue(f), full:f.label+" "+pbDocValue(f), doc:(PB_DOCS[doc]||{}).label||doc, page:pbPageOf(doc, fk) }));
+  });
+  return out.sort((a,b)=>a.tag.localeCompare(b.tag));
+}
 function pbDocValue(f){ return (PB_DOC_VARIANT === "unmet" && f.valueUnmet) ? f.valueUnmet : f.value; }
 function pbFoundValue(row){
   if (!row) return "";
@@ -1284,8 +2252,9 @@ function PBRefReadOnly({ f }) {
     </div>
   );
 }
-function PBSubCriteriaTable({ items, compact, onToggle, sources, renderRefs, extraRow, onAddRef, addingIdx, focusIdx }) {
+function PBSubCriteriaTable({ items, compact, onToggle, sources, renderRefs, extraRow, onAddRef, addingIdx, focusIdx, cardsOnly }) {
   const hasFocus = typeof focusIdx==="number";
+  const [qOpen, setQOpen] = useF(true);
   const isLogic = items.some(s=>s.logic);
   const G = "minmax(0,1fr) " + (isLogic ? (onToggle ? "170px" : "96px") : (onToggle ? "118px" : "64px"));
   const th = { font:"500 10px/14px Roboto", color:"#8a95a3", textTransform:"uppercase", letterSpacing:".04em" };
@@ -1307,12 +2276,15 @@ function PBSubCriteriaTable({ items, compact, onToggle, sources, renderRefs, ext
       </div>
     )) : <span style={{font:"400 12px/17px Roboto",color:"#94a3b8"}}>No reference annotated</span>;
   };
+  if (cardsOnly && hasFocus && items[focusIdx]) return (
+    <div style={{background:"#fff",border:"1px solid #e3e8ee",borderRadius:5,overflow:"hidden"}}>{refsCell(items[focusIdx], focusIdx)}</div>
+  );
   return (
     <div style={{background:"#FAFBFD",border:"1px solid #dfe4ea",borderRadius:5,overflow:"hidden"}}>
-      <div style={{display:"grid",gridTemplateColumns:G,gap:10,padding:"7px 12px",background:"#EEF1F5",borderBottom:"1px solid #dfe4ea"}}>
-        <div style={th}>{isLogic ? "Question & References" : <React.Fragment>Sub-criterion &amp; References</React.Fragment>}</div><div style={th}>{isLogic ? "Decision" : "Result"}</div>
+      <div onClick={hasFocus ? ()=>setQOpen(v=>!v) : undefined} style={{display:"grid",gridTemplateColumns:G,gap:10,padding:"7px 12px",background:"#EEF1F5",borderBottom:qOpen?"1px solid #dfe4ea":"none",cursor:hasFocus?"pointer":"default"}}>
+        <div style={{...th,display:"flex",alignItems:"center",gap:6}}>{hasFocus && <svg width="10" height="10" viewBox="0 0 24 24" fill="none" style={{transform:qOpen?"rotate(0deg)":"rotate(-90deg)",transition:"transform .15s"}}><path d="M6 9l6 6 6-6" stroke="#64748b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg>}{isLogic ? "Question & References" : <React.Fragment>Sub-criterion &amp; References</React.Fragment>}</div><div style={th}>{isLogic ? "Decision" : "Result"}</div>
       </div>
-      {items.map((s,i)=> (hasFocus && i!==focusIdx) ? null : (
+      {items.map((s,i)=> (hasFocus && (i!==focusIdx || !qOpen)) ? null : (
         <div key={i} style={{display:"grid",gridTemplateColumns:G,gap:10,padding:"10px 12px",borderTop:(i && !hasFocus)?"1px solid #eceff3":"none",alignItems:"start",background:"#fff"}}>
                     <div style={{display:"flex",flexDirection:"column",gap:2,minWidth:0}}>
             <span style={{font:"500 12px/17px Roboto",color:s.na?"#94a3b8":"#333",overflowWrap:"anywhere"}}>{s.label}</span>
@@ -1355,8 +2327,8 @@ function PBSubCriteriaTable({ items, compact, onToggle, sources, renderRefs, ext
           </div>
         </div>
       ))}
-      {extraRow}
-      {hasFocus ? (()=>{ const q=items[focusIdx]||{}; const ok=!q.na && !!q.met; return (
+      {qOpen && extraRow}
+      {hasFocus && qOpen ? (()=>{ const q=items[focusIdx]||{}; const ok=!q.na && !!q.met; return (
       <div style={{display:"flex",alignItems:"center",gap:8,padding:"8px 12px",borderTop:"1px solid #dfe4ea",background:q.na?"#F5F7FA":ok?"#F3FBF4":"#FDF3F2",font:"500 12px/17px Roboto",color:q.na?"#64748b":ok?"#2E7D32":"#B03A2E"}}>
         {isLogic?"Question":"Sub-criterion"} {q.na?"N/A":ok?"Met":"Unmet"} — {q.na ? "not required for this rule" : isLogic ? (ok ? "answer satisfies the rule" : "answer does not satisfy the rule") : (ok ? "value matches the requirement" : "value does not match the requirement")}
       </div>); })() : (
@@ -1448,18 +2420,27 @@ td{font:500 17px/23px Roboto,system-ui,sans-serif;padding:11px 0;border-bottom:1
   const w = window.open("", "_blank");
   if (w) { w.document.open(); w.document.write(html); w.document.close(); }
 }
+const PBPageCtx = React.createContext(null);
+const PB_STATIC = new Set();
 function PBDocField({ doc, k, highlight, block }) {
   const f = (PB_DOC_FIELDS[doc]||{})[k];
   if (!f) return null;
   const anno = React.useContext(PBAnnotateCtx);
-  const key = doc+"."+k;
+  const pg = React.useContext(PBPageCtx);
+  // a field printed on two pages gets its own identity per printed copy, so each copy is selected on its own
+  const baseKey = doc+"."+k; let kk = k;
+  if (pg === 1) PB_STATIC.add(baseKey);
+  else if (pg != null && PB_STATIC.has(baseKey)) { kk = k+"#2"; const fm = PB_DOC_FIELDS[doc]; if (fm && !fm[kk]) fm[kk] = fm[k]; }
+  const key = doc+"."+kk;
+  const canon = true;
   const baseN = (anno && anno.base) ? anno.base[key] : null;
-  const n = anno
+  const n0 = anno
     ? (baseN || (((anno.annotations||{})[key]) ? (anno.tagFor ? (anno.tagFor(anno.annotations[key]) || anno.annotations[key] + (anno.numOffset||0)) : anno.annotations[key] + (anno.numOffset||0)) : null))
     : (highlight && highlight[key]);
+  const n = canon ? n0 : null;
   const hl = !!n;
   return (
-    <div title={baseN?"Already annotated as a reference for this rule":undefined} onClick={(anno && anno.onFieldClick && !baseN) ? ()=>anno.onFieldClick(key) : undefined} style={{position:"relative",display:block?"block":"grid",gridTemplateColumns:block?undefined:"minmax(0,150px) minmax(0,1fr)",gap:block?4:12,alignItems:"baseline",padding:hl?"5px 8px":"5px 0",margin:hl?"0 -8px":0,borderRadius:hl?4:0,background:hl?"#FFF6D6":"transparent",outline:hl?"1.5px solid #E2A700":"none",cursor:anno?"pointer":"default"}}>
+    <div data-pb-anno={hl?"":undefined} data-pb-key={hl?key:undefined} title={baseN&&canon?"Already annotated as a reference for this rule":undefined} onClick={(canon && anno && anno.onFieldClick && !baseN) ? ()=>anno.onFieldClick(key) : (hl ? ()=>{ PB_SET_ANNO && PB_SET_ANNO(key); } : undefined)} style={{position:"relative",display:block?"block":"grid",gridTemplateColumns:block?undefined:"minmax(0,150px) minmax(0,1fr)",gap:block?4:12,alignItems:"baseline",padding:hl?"5px 8px":"5px 0",margin:hl?"0 -8px":0,borderRadius:hl?4:0,...pbHlStyle(hl?n:null, key),cursor:anno||hl?"pointer":"default"}}>
       <div style={{font:"400 19px/25px Roboto",color:"#7a8493",textTransform:"uppercase",letterSpacing:".04em"}}>{f.label}</div>
       <div style={{font:"500 21px/28px Roboto",color:"#1a1a1a",borderBottom:"1px solid #d5dae1",paddingBottom:2,display:"flex",alignItems:"center",gap:8}}>
         <span>{pbDocValue(f)}</span>
@@ -1592,6 +2573,7 @@ const PB_PAGE_SPEC = {
 };
 // Which printed page a field appears on — shown beside its source.
 function pbPageOf(docKey, key) {
+  key = String(key).replace(/#\d+$/, "");
   const spec = PB_PAGE_SPEC[docKey];
   if (!spec) return 1;
   for (let p = 0; p < spec.length; p++) if (spec[p].some(ln => ln.f === key)) return p+1;
@@ -1644,7 +2626,7 @@ function PBLinedPages({ pages, highlight, only }) {
             const showConfirm = key && anno && anno.confirmNear === key;
             return (
               <React.Fragment key={li}>
-                <div title={baseN?"Already annotated as a reference for this rule":undefined} onClick={key && anno && anno.onFieldClick && !baseN ? ()=>anno.onFieldClick(key) : undefined} style={{ display:"flex", alignItems:"baseline", gap:10, padding:hl?"3px 6px":"3px 0", margin:hl?"0 -6px":0, borderRadius:hl?4:0, background:hl?"#FFF6D6":"transparent", outline:hl?"1.5px solid #E2A700":"none", cursor:key&&anno&&!baseN?"pointer":"default" }}>
+                <div data-pb-anno={hl?"":undefined} data-pb-key={hl?key:undefined} title={baseN?"Already annotated as a reference for this rule":undefined} onClick={key && anno && anno.onFieldClick && !baseN ? ()=>anno.onFieldClick(key) : (hl && key ? ()=>{ PB_SET_ANNO && PB_SET_ANNO(key); } : undefined)} style={{ display:"flex", alignItems:"baseline", gap:10, padding:hl?"3px 6px":"3px 0", margin:hl?"0 -6px":0, borderRadius:hl?4:0, ...pbHlStyle(hl?n:null, key), cursor:(key&&anno&&!baseN)||(hl&&key)?"pointer":"default" }}>
                   <span style={{ flexShrink:0, width:26, textAlign:"right", font:"400 12px/24px ui-monospace,monospace", color:"#b6bec9" }}>{li+1}</span>
                   <span style={{
                     flex:1, textAlign:"left",
@@ -1692,7 +2674,18 @@ function PBGenericSheet({ docKey, highlight }) {
     </div>
   );
 }
-function PBHandwrittenSheet({ docKey, scale, paged }) {
+function PBHandwrittenSheet({ docKey, scale, paged, highlight }) {
+  const hlm = highlight || {};
+  // page 1 renders the whole static sheet, so only fields that live on page 1 are marked there
+  const hl0 = hlm;
+  const hlSig = Object.keys(hlm).sort().join("|");
+  React.useEffect(()=>{
+    if (!hlSig) return;
+    const t = setTimeout(()=>{ const w = wrap.current; const el = w && w.querySelector("[data-pb-anno]"); if (!el) return;
+      let sc = w.parentElement; while (sc && sc !== document.body) { const st = getComputedStyle(sc); if (/(auto|scroll)/.test(st.overflowY) && sc.scrollHeight > sc.clientHeight+2) break; sc = sc.parentElement; }
+      if (sc && sc !== document.body) sc.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 80), behavior:"smooth" }); }, 150);
+    return ()=>clearTimeout(t);
+  }, [hlSig]);
   const pages = paged ? pbPagesFor(docKey) : null;
   const PAGE_H = 794*1.4142 - 64;
   const wrap = React.useRef(null);
@@ -1713,20 +2706,24 @@ function PBHandwrittenSheet({ docKey, scale, paged }) {
   return (
     <div ref={wrap} style={{width:(100/scale)+"%",transform:"scale("+scale+")",transformOrigin:"top left",padding:"30px 34px 34px",boxSizing:"border-box"}}>
       <div data-page={0} style={paged?{minHeight:PAGE_H,boxSizing:"border-box",paddingBottom:18,marginBottom:18,borderBottom:"2px dashed #c8cfd8",...fl(0)}:null}>
-        {docKey === "elig" ? <PBEligSheet highlight={{}} />
-          : docKey === "ehr" ? <PBEhrSheet highlight={{}} />
-          : docKey === "cti" ? <PBCtiSheet highlight={{}} />
-          : <PBGenericSheet docKey={docKey} highlight={{}} />}
+        <PBPageCtx.Provider value={paged?1:null}>
+        {docKey === "elig" ? <PBEligSheet highlight={hl0} />
+          : docKey === "ehr" ? <PBEhrSheet highlight={hl0} />
+          : docKey === "cti" ? <PBCtiSheet highlight={hl0} />
+          : <PBGenericSheet docKey={docKey} highlight={hl0} />}
+        </PBPageCtx.Provider>
       </div>
       {paged && pages.slice(1).map((lines,i)=>(
         <div key={i} data-page={i+1} style={{minHeight:PAGE_H,boxSizing:"border-box",paddingBottom:i<pages.length-2?18:0,marginBottom:i<pages.length-2?18:0,borderBottom:i<pages.length-2?"2px dashed #c8cfd8":"none",...fl(i+1)}}>
+          <PBPageCtx.Provider value={i+2}>
           {lines.map((ln,li)=>{
             if (ln.type === "title") return <div key={li} style={{font:"700 20px/27px Roboto",color:"#111",textTransform:"uppercase",borderBottom:"2px solid #1a1a1a",paddingBottom:10}}>{ln.t}</div>;
             if (ln.type === "meta") return <div key={li} style={{font:"400 13px/18px Roboto",color:"#94a3b8",marginTop:4,marginBottom:6}}>{ln.t}</div>;
             if (ln.type === "section") return <PBDocHeading key={li}>{ln.t}</PBDocHeading>;
-            if (ln.field) return <PBDocField key={li} doc={ln.field[0]} k={ln.field[1]} highlight={{}} />;
+            if (ln.field) return <PBDocField key={li} doc={ln.field[0]} k={ln.field[1]} highlight={hlm} />;
             return <div key={li} style={{font:"400 15px/21px Roboto",color:"#334155",padding:"4px 0"}}>{ln.t}</div>;
           })}
+          </PBPageCtx.Provider>
         </div>
       ))}
     </div>
@@ -1734,6 +2731,19 @@ function PBHandwrittenSheet({ docKey, scale, paged }) {
 }
 // Renders the sheet at a fixed A4 layout width (794px) and scales it to the
 // frame, so zooming magnifies the same page instead of reflowing the text.
+let PB_FOCUS_Q = null;
+let PB_FOCUS_ANNO = null;
+let PB_SET_ANNO = null;
+function pbHlStyle(n, key){
+  if (!n) return { background:"transparent", outline:"none" };
+  return (key && key === PB_FOCUS_ANNO) ? { background:"#FFD33D", outline:"2.5px solid #C77C00", boxShadow:"0 0 0 3px rgba(255,211,61,.35)" } : { background:"#FFF6D6", outline:"none" };
+}
+function pbFilterQ(map, q){
+  if (typeof q !== "number") return map;
+  const re = new RegExp("^"+(q+1)+"[a-z]$"), out = {};
+  Object.keys(map||{}).forEach(k=>{ const tags = String(map[k]).split(", ").filter(t=>re.test(t)); if (tags.length) out[k] = tags.join(", "); });
+  return out;
+}
 const PBFitCtx = React.createContext({ mode:"page", panes:1 });
 const PBSearchCtx = React.createContext("");
 function pbMark(text, q){
@@ -1753,7 +2763,7 @@ function PBFitBox({ zoom, maxHeight, style, scrollable, fitMode, children }) {
   React.useEffect(()=>{
     if (!winMode) return;
     const m = ()=>{ const el = outer.current; const pane = el && el.parentElement && el.parentElement.closest(".pb-thin-scroll"); if (!pane) return;
-      const n = Math.max(1, fitCtx.panes||1); const w = Math.floor((pane.clientWidth - 28 - 14*(n-1)) / n); setAvail(a => Math.abs(a-w) < 1 ? a : w); };
+      const n = Math.max(1, fitCtx.panes||1); let w = Math.floor((pane.clientWidth - 28 - 14*(n-1)) / n); if (window.__PB_SHEET && n===1) w = Math.min(w, 820); setAvail(a => Math.abs(a-w) < 1 ? a : w); };
     m(); const t = setTimeout(m, 60); window.addEventListener("resize", m);
     let ro = null; const pane = outer.current && outer.current.parentElement && outer.current.parentElement.closest(".pb-thin-scroll");
     if (typeof ResizeObserver !== "undefined" && pane) { ro = new ResizeObserver(m); ro.observe(pane); }
@@ -1784,7 +2794,7 @@ function PBFitBox({ zoom, maxHeight, style, scrollable, fitMode, children }) {
   const fit = box.w ? box.w / BASE : 1;
   const k = fit * (zoom || 1);
   return (
-    <div ref={outer} className="pb-thin-scroll" style={{background:"#fff",boxShadow:"0 3px 10px rgba(0,0,0,.12)",overflow:"auto",aspectRatio:"1 / 1.4142",height:"100%",maxHeight:BASE*1.4142,width:"auto",minWidth:0,maxWidth:"100%",flexShrink:0,margin:"0 auto",...(winMode && avail ? { aspectRatio:"auto", width:avail, maxWidth:"none", maxHeight:"none" } : null),...(style||null)}}>
+    <div ref={outer} className="pb-thin-scroll" style={{background:"#fff",boxShadow:"0 3px 10px rgba(0,0,0,.12)",overflow:"auto",aspectRatio:"1 / 1.4142",height:"100%",maxHeight:BASE*1.4142,width:"auto",minWidth:0,maxWidth:"100%",flexShrink:0,margin:"0 auto",...(winMode && window.__PB_SHEET ? { aspectRatio:"auto", width:"100%", maxWidth:(fitCtx && fitCtx.panes===1) ? 820 : "none", maxHeight:"none", height:"auto", margin:"0" } : (winMode && avail ? { aspectRatio:"auto", width:avail, maxWidth:"none", maxHeight:"none" } : null)),...(style||null)}}>
       <div style={{width:BASE*k,height:box.h*k}}>
         <div ref={inner} style={{width:BASE,transform:"scale("+k+")",transformOrigin:"top left"}}>{children}</div>
       </div>    </div>
@@ -2275,7 +3285,12 @@ function PBAuditLogTable({ indicator, onClear, groups, extra }) {
                 <tr key={i}>
                   <td style={{...td,color:"#0f172a",fontWeight:500}}>{l.indicator || g.indicator || "—"}</td>
                   <td style={{...td,color:"#334155"}}>{subRuleOf({ ...l, indicator:l.indicator||g.indicator })}</td>
-                  <td style={{...td,color:"#475569"}}>{fieldOf(l)}</td>
+                  <td style={{...td,color:"#475569"}}>
+                    {fieldOf(l)}
+                    {l.type && <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:6,marginTop:6}}>
+                      <span style={{background:/Unlinked/.test(l.type)?"#EAF2FF":"#FFF6E5",color:/Unlinked/.test(l.type)?"#1F4FB8":"#8A5A00",borderRadius:10,padding:"1px 8px",font:"600 10px/16px Roboto",whiteSpace:"nowrap"}}>{l.type}</span>
+                    </div>}
+                  </td>
                   <td style={{...td,color:"#94a3b8"}}>{l.prev || "—"}</td>
                   <td style={{...td,color:"#0f172a",fontWeight:500}}>{l.next || "—"}</td>
                   <td style={td}>{g.sid ? (g.note || "—") : (l.note || l.src || "—")}</td>
@@ -2291,18 +3306,19 @@ function PBAuditLogTable({ indicator, onClear, groups, extra }) {
   );
 }
 
-function PBDocumentViewer({ docs, patient, onCloseDrawer, indicator, row, flatRows, onSelectRow, fullScreen, onToggleFullScreen, onClearFilter, groups, logExtra, editRow, annotations, onFieldClick, onConfirm, annotateOn, picking, pickFocus, keyRemap, annotTag }) {
-  const highlight = pbHighlightFields(indicator, groups);
+function PBDocumentViewer({ forceTab, reann, onReannPick, onCancelReann, onCancelAnnotate, floatCards, docs, patient, onCloseDrawer, indicator, row, flatRows, onSelectRow, fullScreen, onToggleFullScreen, onClearFilter, groups, logExtra, editRow, annotations, onFieldClick, onConfirm, annotateOn, picking, pickFocus, keyRemap, annotTag }) {
+  const highlight = pbFilterQ(pbHL(indicator, groups), PB_FOCUS_Q);
   // references the rule already carries — shown highlighted the moment Edit opens
   const editHighlight = (()=>{
-    const base = editRow ? pbHighlightFields(editRow.indicator, groups) : {};
+    const base = editRow ? pbFilterQ(pbHighlightFields(editRow.indicator, groups), typeof editRow._focusQ==="number" ? editRow._focusQ : undefined) : {};
     const rm = keyRemap || {};
     const out = {};
     // two references can point at the same line — show both numbers on it
     Object.keys(base).forEach(k=>{ const t = rm[k] || k; out[t] = out[t] ? [].concat(String(out[t]).split(", "), String(base[k])).sort((a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})).join(", ") : base[k]; });
     return out;
   })();
-  const [tab, setTab] = useF(0);
+  const [tabS, setTab] = useF(0);
+  const tab = (typeof forceTab==="number") ? forceTab : tabS;
   React.useEffect(()=>{ if (fullScreen) setTab(0); }, [fullScreen]);
   const [showCalc, setShowCalc] = useF(null);
   const [compareMode, setCompareMode] = useF("docs");
@@ -2326,7 +3342,7 @@ function PBDocumentViewer({ docs, patient, onCloseDrawer, indicator, row, flatRo
     if (sc && sc !== root.parentElement) sc.scrollTo({ top: Math.max(0, hit.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 60), behavior:"smooth" }); }, 120); return ()=>clearTimeout(t); }, [searchQ, shown[0] && shown[0].key]);
   const [fitModes, setFitModes] = useF({});
   const [editView, setEditView] = useF("both");
-  const fitOf = (i)=>fitModes[i] || "page";
+  const fitOf = (i)=>fitModes[i] || (window.__PB_SHEET ? "window" : "page");
   const [zoomPop, setZoomPop] = useF(null);
   const ctlBtn = (on)=>({width:26,height:26,borderRadius:4,border:"1px solid "+(on?"#1677FF":"#d8dee6"),background:on?"#EAF3FF":"#fff",cursor:"pointer",display:"inline-flex",alignItems:"center",justifyContent:"center",padding:0,flexShrink:0});
   // per pane: Fit page · Fit to window · Zoom (opens a small popover)
@@ -2374,14 +3390,14 @@ function PBDocumentViewer({ docs, patient, onCloseDrawer, indicator, row, flatRo
   return (
     <PBFitCtx.Provider value={{ mode:"page", panes: ((editRow && editView!=="parsed") || (!editRow && fullScreen && compareMode==="original-parsed")) ? 2 : editRow ? 1 : Math.max(1, shown.length) }}>
     <React.Fragment>
-      {!fullScreen && <div style={{display:"flex",alignItems:"stretch",background:"#fff",borderBottom:"1px solid #e5e7eb",flexShrink:0}}>
-        {[{ label:"Document" }, { label:"Audit Log" }].map((t,i)=>(
+      {!fullScreen && !(window.__PB_SHEET && (tab!==0 || !(docs.length>0 && !editRow))) && <div style={{display:"flex",alignItems:"stretch",background:window.__PB_SHEET?"transparent":"#fff",borderBottom:window.__PB_SHEET?"none":"1px solid #e5e7eb",flexShrink:0,justifyContent:window.__PB_SHEET?"flex-end":undefined}}>
+        {(window.__PB_SHEET ? [] : [{ label:"Document" }, { label:"Audit Log" }]).map((t,i)=>(
           <div key={t.label} onClick={()=>setTab(i)} style={{padding:"8px 18px",cursor:"pointer",borderBottom:`2px solid ${tab===i?"#1677FF":"transparent"}`,background:tab===i?"#F5F9FF":"transparent"}}>
             <div style={{font:`${tab===i?500:400} 13px/18px Roboto`,color:tab===i?"#1677FF":"#334155"}}>{t.label}</div>
           </div>
         ))}
         {tab===0 && docs.length>0 && !editRow && (
-          <span title={docs.length<2 ? "Only one document is linked to this rule" : undefined} style={{marginLeft:"auto",alignSelf:"center",marginRight:16,position:"relative",display:"inline-flex",alignItems:"center",gap:4,font:"500 12px/16px Roboto",color:docs.length<2?"#a8b3c2":"#1677FF",cursor:docs.length<2?"not-allowed":"pointer"}}>
+          <span title={docs.length<2 ? "Only one document is linked to this rule" : undefined} style={{marginLeft:"auto",alignSelf:"center",marginRight:16,marginTop:window.__PB_SHEET?10:0,position:"relative",display:"inline-flex",alignItems:"center",gap:4,font:"500 12px/16px Roboto",color:docs.length<2?"#a8b3c2":"#1677FF",cursor:docs.length<2?"not-allowed":"pointer"}}>
             {(docs.length<2 || docMode==="single") ? "Single document mode" : "Comparison mode"}
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
             <select value={docs.length<2 ? "single" : docMode} disabled={docs.length<2} onChange={e=>setDocMode(e.target.value)} style={{position:"absolute",inset:0,opacity:0,cursor:docs.length<2?"not-allowed":"pointer"}}>
@@ -2447,7 +3463,7 @@ function PBDocumentViewer({ docs, patient, onCloseDrawer, indicator, row, flatRo
             <div style={{font:"400 13px/18px Roboto",color:"#94a3b8",maxWidth:320}}>Select a rule on the left to open the document it was audited against.</div>
           </div>
         ) : editRow ? (
-          <div className="pb-thin-scroll" style={{flex:1,minHeight:0,overflow:"auto",padding:14,background:"#e9ebef",display:"flex",flexDirection:"column"}}>
+          <div className="pb-thin-scroll" style={{flex:1,minHeight:0,overflow:"auto",padding:14,background:window.__PB_SHEET?"transparent":"#e9ebef",display:"flex",flexDirection:"column"}}>
             <div style={{display:"flex",alignItems:"center",gap:8,padding:"0 4px 10px",flexShrink:0}}>
               <span style={{position:"relative",display:"inline-flex",alignItems:"center",gap:5,minWidth:0}} title="Choose the document to compare">
                 <span style={{font:"500 13px/18px Roboto",color:"#1a1a1a",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{shown[0].label}</span>
@@ -2515,7 +3531,7 @@ function PBDocumentViewer({ docs, patient, onCloseDrawer, indicator, row, flatRo
                 <div style={{paddingTop:annotateOn?18:0,flex:1,minHeight:0,display:"flex",flexDirection:"column"}}>
                   <div style={{flex:1,minHeight:0}}>
                     <PBFitBox zoom={zoomOf(1)} fitMode={fitOf(1)} scrollable>
-                      <PBHandwrittenSheet docKey={shown[0].key} scale={1} paged />
+                      <PBHandwrittenSheet docKey={shown[0].key} scale={1} paged highlight={editRow ? editHighlight : highlight} />
                     </PBFitBox>
                   </div>
                 </div>
@@ -2523,7 +3539,7 @@ function PBDocumentViewer({ docs, patient, onCloseDrawer, indicator, row, flatRo
             </div>
           </div>
         ) : (fullScreen && compareMode==="original-parsed") ? (
-          <div className="pb-thin-scroll" style={{flex:1,minHeight:0,overflow:"auto",padding:14,background:"#e9ebef",display:"flex",justifyContent:"center"}}>
+          <div className="pb-thin-scroll" style={{flex:1,minHeight:0,overflow:"auto",padding:14,background:window.__PB_SHEET?"transparent":"#e9ebef",display:"flex",justifyContent:"center"}}>
             <div style={{display:"flex",gap:14,alignItems:"stretch",justifyContent:"center",height:"100%",minHeight:0,maxWidth:"100%"}}>
               <div style={{display:"flex",flexDirection:"column",minWidth:0,height:"100%",minHeight:0}}>
                 <div style={{display:"flex",alignItems:"center",gap:8,padding:"0 4px 8px",flexShrink:0}}><span style={{font:"600 10px/14px Roboto",color:"#1677FF",letterSpacing:".04em",textTransform:"uppercase"}}>Parsed</span>{viewCtl(0)}</div>
@@ -2537,17 +3553,17 @@ function PBDocumentViewer({ docs, patient, onCloseDrawer, indicator, row, flatRo
                 <div style={{display:"flex",alignItems:"center",gap:8,padding:"0 4px 8px",flexShrink:0}}><span style={{font:"600 10px/14px Roboto",color:"#1677FF",letterSpacing:".04em",textTransform:"uppercase"}}>Original</span>{viewCtl(1)}</div>
                 <div style={{flex:1,minHeight:0}}>
                   <PBFitBox zoom={zoomOf(1)} fitMode={fitOf(1)}>
-                    <PBHandwrittenSheet docKey={shown[0].key} scale={1} />
+                    <PBHandwrittenSheet docKey={shown[0].key} scale={1} highlight={highlight} />
                   </PBFitBox>
                 </div>
               </div>
             </div>
           </div>
         ) : (
-          <div className="pb-thin-scroll" style={{flex:1,minHeight:0,overflow:"auto",padding:single?14:12,background:"#e9ebef",display:"flex",justifyContent:"center"}}>
-            <div style={{display:"flex",gap:14,alignItems:"stretch",justifyContent:"center",height:"100%",minHeight:0,maxWidth:"100%"}}>
+          <div className="pb-thin-scroll" style={{flex:1,minHeight:0,overflow:"auto",padding:single?14:12,background:window.__PB_SHEET?"transparent":"#e9ebef",display:"flex",justifyContent:"center"}}>
+            <div style={{display:"flex",gap:14,alignItems:"stretch",justifyContent:"center",height:window.__PB_SHEET?"auto":"100%",minHeight:window.__PB_SHEET?"100%":0,width:window.__PB_SHEET?"100%":undefined,maxWidth:"100%"}}>
               {shown.map((d,i)=>(
-                <div key={i} style={{display:"flex",flexDirection:"column",minWidth:0,height:"100%",minHeight:0}}>
+                <div key={i} style={{display:"flex",flexDirection:"column",minWidth:0,height:window.__PB_SHEET?"auto":"100%",minHeight:0,flex:window.__PB_SHEET?"1 1 0":undefined}}>
                   <div style={{display:"flex",alignItems:"center",gap:8,padding:"0 4px 10px",flexShrink:0}}>
                     <button type="button" title="Open this document in a new tab" onClick={()=>pbOpenDocInTab(d.key)}
                       style={{flexShrink:0,display:"inline-flex",alignItems:"center",justifyContent:"center",width:24,height:24,borderRadius:5,border:"1px solid #d8dee6",background:"#fff",cursor:"pointer",padding:0}}>
@@ -2562,10 +3578,39 @@ function PBDocumentViewer({ docs, patient, onCloseDrawer, indicator, row, flatRo
                     </span>
                     {viewCtl(i)}
                   </div>
-                  <div style={{flex:1,minHeight:0}}>
-                    <PBFitBox zoom={zoomOf(i)} fitMode={fitOf(i)} scrollable>
-                      <PBHandwrittenSheet docKey={d.key} scale={1} paged />
-                    </PBFitBox>
+                  <div style={{position:"relative",paddingTop:(annotateOn||reann)&&i===0?18:0,flex:1,minHeight:0,display:"flex",flexDirection:"column"}}>
+                    {reann && !reann.newKey && !annotateOn && i===0 && (
+                      <span style={{position:"absolute",top:18,left:"50%",transform:"translate(-50%,-50%)",zIndex:2,display:"inline-flex",alignItems:"center",gap:8}}>
+                        <span style={{display:"inline-flex",alignItems:"center",gap:6,background:"#3547B8",color:"#fff",borderRadius:999,padding:"5px 14px 5px 10px",font:"600 12px/16px Roboto",whiteSpace:"nowrap",boxShadow:"0 4px 10px rgba(53,71,184,.38)"}}>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg>
+                          Select a new line for {reann.tag}
+                        </span>
+                        <button type="button" onClick={()=>onCancelReann && onCancelReann(reann.tag)} title="Cancel" aria-label="Cancel" style={{width:26,height:26,borderRadius:"50%",border:"none",background:"#fff",cursor:"pointer",padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center",boxShadow:"0 4px 10px rgba(15,27,45,.18), inset 0 0 0 1.5px #cbd5e1"}}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="3" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                      </span>
+                    )}
+                    {annotateOn && i===0 && (
+                      <span style={{position:"absolute",top:18,left:"50%",transform:"translate(-50%,-50%)",zIndex:2,display:"inline-flex",alignItems:"center",gap:8}}>
+                        <span style={{display:"inline-flex",alignItems:"center",gap:6,background:"#3547B8",color:"#fff",borderRadius:999,padding:"5px 14px 5px 10px",font:"600 12px/16px Roboto",whiteSpace:"nowrap",boxShadow:"0 4px 10px rgba(53,71,184,.38)"}}>
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M9 12V6a2 2 0 1 1 4 0v5" stroke="#fff" strokeWidth="1.8" strokeLinecap="round"/><path d="M13 11V4.5a2 2 0 1 1 4 0V12" stroke="#fff" strokeWidth="1.8" strokeLinecap="round"/><path d="M17 11.5V8a2 2 0 1 1 4 0v7c0 3.5-2.5 6.5-6.5 6.5h-2c-2.3 0-3.6-.8-4.8-2.3L4 14.8c-.6-.8-.4-1.9.5-2.4.8-.4 1.7-.2 2.3.5L9 15" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                          Annotate Reference
+                        </span>
+                        {Object.keys(annotations||{}).length>0 && (
+                          <button type="button" onClick={()=>onConfirm && onConfirm(d.label)} style={{display:"inline-flex",alignItems:"center",gap:6,height:26,padding:"0 12px",border:"none",borderRadius:999,background:"#fff",color:"#3547B8",font:"600 12px/16px Roboto",cursor:"pointer",whiteSpace:"nowrap",boxShadow:"0 4px 10px rgba(15,27,45,.18), inset 0 0 0 1.5px #3547B8"}}>
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Confirm Selection
+                          </button>
+                        )}
+                        <button type="button" onClick={()=>onCancelAnnotate && onCancelAnnotate()} title="Stop annotating" aria-label="Stop annotating" style={{width:26,height:26,borderRadius:"50%",border:"none",background:"#fff",cursor:"pointer",padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center",boxShadow:"0 4px 10px rgba(15,27,45,.18), inset 0 0 0 1.5px #cbd5e1"}}>
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#475569" strokeWidth="3" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+                        </button>
+                      </span>
+                    )}
+                    <div style={{flex:1,minHeight:0}}>
+                      <PBAnnotateCtx.Provider value={annotateOn ? {annotations, tagFor:annotTag, onFieldClick, base:(indicator ? pbHighlightFields(indicator, groups) : {}), hideNums:false, numOffset:0, confirmNear:null, onConfirm:()=>onConfirm && onConfirm(d.label)} : (reann ? (()=>{ const b = { ...highlight }; if (reann.newKey) delete b[reann.key]; return { annotations: reann.newKey ? { [reann.newKey]:1 } : {}, tagFor:()=>reann.tag, onFieldClick:(k)=>onReannPick && onReannPick(k), base:b, hideNums:false, numOffset:0, confirmNear:null }; })() : null)}>
+                        <PBFitBox zoom={zoomOf(i)} fitMode={fitOf(i)} scrollable style={(annotateOn||reann)?{background:"#f3f5ff",border:"2.5px dashed #3547B8",boxShadow:"0 3px 10px rgba(0,0,0,.08)"}:null}>
+                          <PBHandwrittenSheet docKey={d.key} scale={1} paged highlight={editRow ? editHighlight : highlight} />
+                        </PBFitBox>
+                      </PBAnnotateCtx.Provider>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -2689,7 +3734,8 @@ function PBEditPanel({ row, onClose, inline, compact, floating, refs, onRemoveRe
       <span onClick={locked?undefined:onClick} title={title} style={{...iconBtn,border:"1px solid #f3c1bc"}}>
         <svg width="10" height="10" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="#D6392C" strokeWidth="2.6" strokeLinecap="round"/></svg>
       </span>);
-    const TG = "18% 21% minmax(0,1fr) 82px 72px";
+    const focusTag = row._focusTag, hideDoc = !!focusTag || (!!window.__PB_SHEET && typeof row._focusQ==="number"), cardMode = hideDoc;
+    const TG = hideDoc ? "26% 0px minmax(0,1fr) 82px 72px" : "18% 21% minmax(0,1fr) 82px 72px";
     const th = { font:"500 10px/14px Roboto", color:"#8a95a3", textTransform:"uppercase", letterSpacing:".04em", padding:"6px 10px", borderRight:"1px solid #dfe4ea" };
     const cl = { font:"400 12px/17px Roboto", minWidth:0, padding:"8px 10px", borderRight:"1px solid #eceff3" };
     const clamp = { display:"-webkit-box", WebkitLineClamp:3, WebkitBoxOrient:"vertical", overflow:"hidden", overflowWrap:"anywhere" };
@@ -2736,15 +3782,54 @@ function PBEditPanel({ row, onClose, inline, compact, floating, refs, onRemoveRe
     const actCell = (children, extra)=>(<div style={{...cl,...extra,boxSizing:"border-box",gridColumn:4,padding:"6px 10px",display:"flex",justifyContent:"center",alignItems:"flex-start"}}>{children}</div>);
     return (
       <div style={{border:"1px solid #dfe4ea",borderRadius:4,overflow:"hidden",background:"#fff"}}>
-        <div style={{display:"grid",gridTemplateColumns:TG,background:"#F5F7FA",borderBottom:"1px solid #dfe4ea"}}>
-          <div style={th}>Parameter</div><div style={th}>Document Name</div><div style={th}>Value Found</div><div style={th}></div><div style={{...th,borderRight:"none"}}></div>
+        <div style={{display:hideDoc?"none":"grid",gridTemplateColumns:TG,background:"#F5F7FA",borderBottom:"1px solid #dfe4ea"}}>
+          <div style={th}>Parameter</div><div style={{...th,display:hideDoc?"none":undefined}}>Document Name</div><div style={th}>Value Found</div><div style={th}></div><div style={{...th,borderRight:"none"}}></div>
         </div>
         {names.map((name0,k)=>{
           // a question's references share one parameter (e.g. First Name) — the document column says where each came from
           const disp = (j)=> j < (s.slotCount||0) ? (s.param || pbParamName([names[j]])) : names[j];
           const name = disp(k);
           const cont = k > 0 && disp(k-1) === name;
-          const key = qi+"-"+k, entries = slotEntries(s, qi, k);
+          const key = qi+"-"+k, allEntries = slotEntries(s, qi, k);
+          const entries = focusTag ? allEntries.filter(en=>tagOf[en.id]===focusTag) : allEntries;
+          if (focusTag && !entries.length) return null;
+          if (hideDoc) return (
+            <div key={k} style={{display:"flex",flexDirection:"column",gap:8,padding:cont?"0 10px 12px":"14px 10px 12px",borderTop:(!cont && k>0 && !focusTag)?"1px solid #E6EAF0":"none"}}>
+              {!cont && (
+                <div style={{display:"flex",alignItems:"center",gap:8}}>
+                  <span style={{flex:1,minWidth:0,font:"500 10px/14px Roboto",color:"#8a95a3",textTransform:"uppercase",letterSpacing:".04em"}}>{name}</span>
+                  {!focusTag && (active
+                    ? <button type="button" onClick={()=>onAnnotateMode && onAnnotateMode(false)} style={{border:"none",background:"transparent",padding:"2px 0",font:"500 12px/16px Roboto",color:"#D6392C",cursor:"pointer"}}>Cancel</button>
+                    : <button type="button" disabled={locked} onClick={()=>startSlot(qi,k)} title={"Annotate "+name+" from the document"} style={{border:"none",background:"transparent",padding:"2px 0",font:"500 12px/16px Roboto",color:locked?"#a8b3c2":"#0E8F7E",cursor:locked?"default":"pointer",whiteSpace:"nowrap"}}>+ Ref</button>)}
+                </div>
+              )}
+              {entries.map((en)=>{ const tg = tagOf[en.id]; const editing = editingSlot===en.id; return (
+                <div key={en.id} onClick={(e)=>{ if (e.target.closest("button,textarea,input,[role=menu]")) return; tg && window.__pbFocusTag && window.__pbFocusTag(tg); }} title={tg?"Click to show in the document":undefined} style={{border:"1px solid "+(tg===focusTag?"#E2A700":"#e3e8ee"),borderRadius:6,background:editing?"#F5F9FF":"#fff",padding:"8px 10px",display:"flex",flexDirection:"row",alignItems:"center",gap:10,cursor:tg?"pointer":"default"}}>
+                  <div style={{flex:1,minWidth:0,display:"flex",flexDirection:"column",gap:6}}>
+                  <div style={{display:"flex",alignItems:"center",gap:8}}>
+                    {tg && <span style={{flexShrink:0,minWidth:18,height:16,padding:"0 5px",boxSizing:"border-box",borderRadius:8,background:"#E2A700",color:"#fff",font:"600 10px/16px Roboto",textAlign:"center"}}>{tg}</span>}
+                    <span style={{flex:1,minWidth:0,font:"500 11px/15px Roboto",color:"#64748b",overflowWrap:"anywhere"}}>{(en.doc ? en.doc : name)+(en.page ? " · p."+en.page : "")}</span>
+                  </div>
+                  {editing ? (
+                    <div style={{display:"flex",gap:6,alignItems:"flex-start"}}>
+                      <textarea value={slotDraft} autoFocus rows={3} onChange={(ev)=>setSlotDraft(ev.target.value)} style={{flex:1,minWidth:0,boxSizing:"border-box",resize:"vertical",border:"1px solid #1677FF",borderRadius:4,padding:"5px 8px",font:"400 12px/17px Roboto",color:"#0f172a",outline:"none"}} />
+                      <div style={{display:"flex",flexDirection:"column",gap:4}}>
+                        <button type="button" title="Save" disabled={!slotDraft.trim()} onClick={()=>{ if(!slotDraft.trim()) return; setSlotEdit(m=>({ ...m, [en.id]:slotDraft.trim() })); onLog && onLog({ action:"Reference edited", field:name, prev:en.t, next:slotDraft.trim() }); setEditingSlot(null); }} style={{width:26,height:26,display:"inline-flex",alignItems:"center",justifyContent:"center",background:slotDraft.trim()?"#1677FF":"#cbd5e1",border:"none",borderRadius:4,padding:0,cursor:"pointer"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                        <button type="button" title="Cancel" onClick={()=>setEditingSlot(null)} style={{width:26,height:26,display:"inline-flex",alignItems:"center",justifyContent:"center",background:"#fff",border:"1px solid #d8dee6",borderRadius:4,padding:0,cursor:"pointer"}}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2.5" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{font:"500 13px/18px Roboto",color:"#0f172a",overflowWrap:"anywhere",textWrap:"pretty"}}>{pbShortValue(en.t)}</div>
+                  )}
+                  </div>
+                  <div style={{flexShrink:0}}>{!editing && moreMenu(en.id,[
+                      { label:"Edit reference text", icon:ico.edit, on:()=>{ setSlotDraft(en.t); setEditingSlot(en.id); } },
+                      { label:"Remove reference", icon:ico.trash, danger:true, on:()=>{ onLog && onLog({ action:"Annotation removed", field:name, prev:en.t }); en.remove(); } },
+                    ])}</div>
+                </div>
+              ); })}
+            </div>
+          );
           const active = annotateOn && annotSub===qi && annotSlot===k;
           const noRef = isNoRef(s,qi,k);
           const setNoRef = (v)=>{ setNoRefSlot(m=>({ ...m, [key]:v })); if (active) startSlot(qi,k); onLog && onLog({ action: v ? "Marked no reference" : "No reference cleared", field:name }); };
@@ -2776,7 +3861,7 @@ function PBEditPanel({ row, onClose, inline, compact, floating, refs, onRemoveRe
             </React.Fragment>);
           else entries.forEach((en,j)=>{ const bt = j ? {borderTop:"1px solid #f1f4f7"} : null; rowsOut.push(
               <React.Fragment key={en.id}>
-                <div title={en.doc||undefined} style={{...cl,...bt,color:"#475569",gridColumn:2,background:editingSlot===en.id?"#F5F9FF":"#fff"}}><span style={clamp}>{en.doc || "—"}</span></div>
+                <div title={en.doc||undefined} style={{...cl,...bt,...(hideDoc?{display:"none"}:null),color:"#475569",gridColumn:2,background:editingSlot===en.id?"#F5F9FF":"#fff"}}><span style={clamp}>{en.doc || "—"}</span></div>
                 {editingSlot===en.id ? (
                   <div style={{...bt,gridColumn:"3 / 6",background:"#F5F9FF",display:"flex",alignItems:"flex-start",gap:6,padding:"6px 8px",minWidth:0}}>
                     <textarea value={slotDraft} autoFocus rows={3} onChange={(ev)=>setSlotDraft(ev.target.value)} onKeyDown={(ev)=>{ if (ev.key==="Enter" && !ev.shiftKey) { ev.preventDefault(); (()=>{ if(!slotDraft.trim()) return; setSlotEdit(m=>({ ...m, [en.id]:slotDraft.trim() })); onLog && onLog({ action:"Reference edited", field:name, prev:en.t, next:slotDraft.trim() }); setEditingSlot(null); })(); } if (ev.key==="Escape") setEditingSlot(null); }}
@@ -2903,7 +3988,7 @@ function PBEditPanel({ row, onClose, inline, compact, floating, refs, onRemoveRe
           {(
           <React.Fragment>
           <div style={{marginBottom:compact?10:14}}>
-            <PBSubCriteriaTable items={subItems} focusIdx={typeof row._focusQ==="number" ? row._focusQ : undefined} compact={compact} onToggle={toggleSub}
+            <PBSubCriteriaTable items={subItems} cardsOnly={!!row._focusTag} focusIdx={typeof row._focusQ==="number" ? row._focusQ : undefined} compact={compact} onToggle={toggleSub}
               addingIdx={annotateOn ? annotSub : null}
               onAddRef={locked ? null : (i)=>{ if (i!==null && subItems[i] && subItems[i].logic) { startSlot(i, firstEmptySlot(subItems[i], i)); return; } setAnnotSub(i); setAnnotSlot(null); onAnnotateMode && onAnnotateMode(i!==null, i); }}
               renderRefs={(s,si)=>{ if (s.logic) return renderSlots(s,si); const all = shownRefs.map((ref,idx)=>({ ref, idx })); const rs = pbRefsForSub(s, all.filter(x=>x.ref._auto), x=>x.ref._i).concat(all.filter(x=>!x.ref._auto && x.ref.sub===si)); return rs.length ? rs.map(({ref,idx},j)=>renderRef(ref,idx,(si+1)+String.fromCharCode(97+j))) : <span style={{font:"400 12px/17px Roboto",color:"#94a3b8"}}>No reference annotated</span>; }}
@@ -2976,13 +4061,12 @@ function PBAutomationLogView({ patient, onRefClick }) {
       <div style={{font:"400 13px/18px Roboto",color:"#3A424A",marginTop:8,marginBottom:16}}>Transaction Status of Pre-Bill Audit Workflows</div>
       <div style={{overflowX:"auto"}}>
         <table style={{borderCollapse:"collapse",width:"100%",minWidth:900}}>
-          <thead><tr>{["Ref ID","MRN","Patient Name","Audit Type","Stage Name","Start Time","End Time","AT Status","Reason","Execution halted at","Action required"].map(h=><th key={h} style={hd}>{h}</th>)}</tr></thead>
+          <thead><tr>{["Ref ID","MRN","Patient Name","Audit Type","Start Time","End Time","AT Status","Reason","Execution halted at","Action required"].map(h=><th key={h} style={hd}>{h}</th>)}</tr></thead>
           <tbody>{rows.map((r,i)=>(
             <tr key={i} style={{background:i%2===0?"#fff":"#fafafa"}}>
               <td style={{...td,color:"#1677FF",fontWeight:500,cursor:onRefClick?"pointer":"default"}} onClick={()=>onRefClick && onRefClick(r)}>{r.ref}</td>
               <td style={td}>{r.mrn}</td><td style={td}>{r.name}</td>
               <td style={td}>{r.type}</td>
-              <td style={{...td,whiteSpace:"normal",maxWidth:220}}>{r.stage}</td>
               <td style={td}>{r.ts}</td>
               <td style={td}>{r.te}</td>
               <td style={td}><StatusIcon v={r.status} /></td>
@@ -3060,6 +4144,102 @@ function PBDetailDrawer({ row, onClose, onOpenLog, onResultChange, onAllVerified
   React.useEffect(()=>{ if (allVerified && onAllVerified) onAllVerified(pbRowKey(r)); }, [allVerified]);
   const [showAutoLog, setShowAutoLog] = useF(!!r._focusAutoLog);
   const [fullScreenDoc, setFullScreenDoc] = useF(false);
+  const PBS = !!window.__PB_SHEET;
+  const [docMode, setDocMode] = useF(PBS);
+  const [docPanelOpen, setDocPanelOpen] = useF(true);
+  const [docPos, setDocPos] = useF({ x:28, y:28 });
+  const [focusQ, setFocusQ] = useF(null);
+  const [focusAnno, setFocusAnno] = useF(null);
+  React.useEffect(()=>{ setFocusAnno(null); }, [selected && selected.indicator, focusQ]);
+  const [editPos, setEditPos] = useF({ x:346, y:30 });
+  const [chip, setChip] = useF(null);
+  const [reann, setReann] = useF(null);
+  const [logOpen, setLogOpen] = useF(false);
+  React.useEffect(()=>{ setReann(null); }, [selected && selected.indicator, focusQ]);
+  const endReann = (tag)=>{ setReann(null); setFocusAnno(null); setTimeout(()=>{ window.__pbFocusTag && window.__pbFocusTag(tag); }, 280); };
+  const [ruleAcc, setRuleAcc] = useF(false);
+  const [tipEdit, setTipEdit] = useF(null);
+  const [ansEdit, setAnsEdit] = useF(null);
+  const [ansOv, setAnsOv] = useF({});
+  React.useEffect(()=>{ setAnsEdit(null); }, [selected && selected.indicator, focusQ]);
+  const [, bumpDoc] = useF(0);
+  React.useEffect(()=>{ setTipEdit(null); }, [focusAnno, focusQ]);
+  React.useEffect(()=>{
+    if (!docMode || !selected || (typeof focusQ!=="number" && !focusAnno) || editRow || (reann && !reann.newKey)) { setChip(null); return; }
+    const calc = ()=>{
+      const host = document.querySelector("[data-pb-dochost]");
+      const akey = reann ? reann.newKey : focusAnno;
+      let el = null; if (host && akey) { el = Array.from(host.querySelectorAll("[data-pb-key]")).find(n=>n.getAttribute("data-pb-key")===akey) || null; }
+      if (!el && host) el = host.querySelector("[data-pb-anno]");
+      if (!host || !el) { setChip(null); return; }
+      const hr = host.getBoundingClientRect(), r = el.getBoundingClientRect();
+      if (r.bottom < hr.top + 40 || r.top > hr.bottom - 20) { setChip(null); return; }
+      const TW = 400; let nx = r.right - hr.left + 10; if (nx + TW > hr.width - 10) nx = Math.max(10, r.left - hr.left - TW - 10);
+      const ny = Math.max(6, Math.min(hr.height - 200, r.top - hr.top - 10));
+      setChip(c => c && Math.abs(c.x-nx)<1 && Math.abs(c.y-ny)<1 ? c : { x:nx, y:ny });
+    };
+    calc(); const iv = setInterval(calc, 250);
+    return ()=>clearInterval(iv);
+  }, [docMode, selected && selected.indicator, focusQ, focusAnno, !!editRow, reann && reann.newKey, !!reann]);
+  React.useEffect(()=>{
+    if (!docMode || !selected || typeof focusQ!=="number" || editRow) return;
+    const first = pbAnnoGroup(selected, groups, focusQ)[0];
+    if (first) { setFocusAnno(cur=>cur || first.key); setTimeout(()=>{ window.__pbFocusTag && window.__pbFocusTag(first.tag); }, 200); }
+  }, [docMode, selected && selected.indicator, focusQ, !!editRow]);
+  const openChipEdit = ()=>{
+    let qi = focusQ, tag;
+    if (focusAnno) { const m = pbHL(selected.indicator, groups)[focusAnno]; const tags = String(m||"").split(", ").filter(Boolean); tag = (typeof focusQ==="number" ? tags.find(t=>t.startsWith(String(focusQ+1))) : tags[0]) || tags[0]; if (tag) qi = parseInt(tag,10)-1; }
+    if (typeof qi !== "number" || isNaN(qi)) qi = 0;
+    setFocusQ(qi); setEditRow({ ...selected, _focusQ:qi, _focusTag: focusAnno ? tag : undefined });
+  };
+  const dragEdit = (e)=>{
+    if (!docMode || PBS || e.target.closest("[data-nodrag]")) return;
+    const sx=e.clientX, sy=e.clientY, ox=editPos.x, oy=editPos.y, host=e.currentTarget.closest("[data-pb-dochost]"), card=e.currentTarget.parentElement;
+    const mv=(ev)=>{ const hw=host?host.clientWidth:1200, hh=host?host.clientHeight:800, cw=card?card.offsetWidth:360; setEditPos({ x:Math.max(0,Math.min(hw-cw,ox+ev.clientX-sx)), y:Math.max(0,Math.min(hh-80,oy+ev.clientY-sy)) }); };
+    const up=()=>{ window.removeEventListener("mousemove",mv); window.removeEventListener("mouseup",up); document.body.style.userSelect=""; };
+    document.body.style.userSelect="none"; window.addEventListener("mousemove",mv); window.addEventListener("mouseup",up);
+  };
+  React.useEffect(()=>{
+    if (!editRow || !docMode) return;
+    const t = setTimeout(()=>{
+      const host = document.querySelector("[data-pb-dochost]"); const el = host && host.querySelector("[data-pb-anno]"); if (!host || !el) return;
+      const hr = host.getBoundingClientRect(), r = el.getBoundingClientRect(), W = 360;
+      let x = r.right - hr.left + 12; if (x + W > hr.width - 8) x = Math.max(8, r.left - hr.left - W - 12);
+      const y = Math.max(8, Math.min(hr.height - 160, r.top - hr.top - 12));
+      setEditPos({ x, y });
+    }, 380);
+    return ()=>clearTimeout(t);
+  }, [editRow && editRow.indicator, editRow && editRow._focusQ, docMode]);
+  const docMoved = React.useRef(false);
+  const [barPos, setBarPos] = useF({});
+  const dragBar = (e, key, def)=>{
+    if (e.target.closest("[data-nodrag]")) return;
+    docMoved.current = false;
+    const sx = e.clientX, sy = e.clientY, cur = barPos[key] || def, ox = cur.x, oy = cur.y;
+    const host = e.currentTarget.closest("[data-pb-dochost]"), el = e.currentTarget;
+    const mv = (ev)=>{
+      if (Math.abs(ev.clientX-sx)+Math.abs(ev.clientY-sy) > 3) docMoved.current = true;
+      const hw = host ? host.clientWidth : 1200, hh = host ? host.clientHeight : 800;
+      setBarPos(m=>({ ...m, [key]: { x: Math.max(0, Math.min(hw - el.offsetWidth, ox + ev.clientX - sx)), y: Math.max(0, Math.min(hh - el.offsetHeight, oy + ev.clientY - sy)) } }));
+    };
+    const up = ()=>{ window.removeEventListener("mousemove", mv); window.removeEventListener("mouseup", up); document.body.style.userSelect=""; };
+    document.body.style.userSelect="none";
+    window.addEventListener("mousemove", mv); window.addEventListener("mouseup", up);
+  };
+  const dragDoc = (e, force)=>{
+    if (!force && e.target.closest("button")) return;
+    docMoved.current = false;
+    const sx = e.clientX, sy = e.clientY, ox = docPos.x, oy = docPos.y;
+    const host = e.currentTarget.closest("[data-pb-dochost]"); const panel = force ? e.currentTarget : e.currentTarget.closest("[data-pb-docpanel]");
+    const mv = (ev)=>{
+      if (Math.abs(ev.clientX-sx)+Math.abs(ev.clientY-sy) > 3) docMoved.current = true;
+      const hw = host ? host.clientWidth : 1200, hh = host ? host.clientHeight : 800, pw = panel ? panel.offsetWidth : 460;
+      setDocPos({ x: Math.max(0, Math.min(hw - pw, ox + ev.clientX - sx)), y: Math.max(0, Math.min(hh - 60, oy + ev.clientY - sy)) });
+    };
+    const up = ()=>{ window.removeEventListener("mousemove", mv); window.removeEventListener("mouseup", up); document.body.style.userSelect=""; };
+    document.body.style.userSelect="none";
+    window.addEventListener("mousemove", mv); window.addEventListener("mouseup", up);
+  };
   const [liveAnnotations, setLiveAnnotations] = useF({});
   const [annotateMode, setAnnotateMode] = useF(false);
   React.useEffect(()=>{ setAnnotateMode(false); }, [editRow && editRow.indicator]);
@@ -3103,18 +4283,64 @@ function PBDetailDrawer({ row, onClose, onOpenLog, onResultChange, onAllVerified
     setLiveAnnotations({});
   };
   const onRemoveRef = (indicator, idx)=> setConfirmedRefs(m=>({ ...m, [indicator]: (m[indicator]||[]).filter((_,i)=>i!==idx) }));
+  window.__pbFocusTag = docMode && (editRow || selected) ? (tag)=>{
+    const map = pbHL((editRow||selected).indicator, groups);
+    const key = Object.keys(map).find(k=>String(map[k]).split(", ").includes(tag));
+    if (!key) return;
+    setFocusAnno(key);
+    setTimeout(()=>{
+      const host = document.querySelector("[data-pb-dochost]");
+      const el = host && Array.from(host.querySelectorAll("[data-pb-key]")).find(n=>n.getAttribute("data-pb-key")===key); if (!el) return;
+      let sc = el.parentElement; while (sc && sc !== host) { const st = getComputedStyle(sc); if (/(auto|scroll)/.test(st.overflowY) && sc.scrollHeight > sc.clientHeight+2) break; sc = sc.parentElement; }
+      if (sc && sc !== host) sc.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 90), behavior:"smooth" });
+    }, 120);
+  } : null;
+  PB_REMAPS = keyRemap;
+  PB_FOCUS_ANNO = docMode ? ((reann && reann.newKey) || focusAnno) : null;
+  PB_SET_ANNO = docMode ? (k)=>setFocusAnno(v=>v===k ? null : k) : null;
+  PB_FOCUS_Q = docMode ? (editRow && typeof editRow._focusQ==="number" ? editRow._focusQ : (selected ? focusQ : null)) : null;
   return (
     <div style={{position:"fixed",inset:0,zIndex:1000,display:"flex"}}>
       <style>{".pb-thin-scroll{scrollbar-width:thin;scrollbar-color:#c3cbd6 transparent}.pb-thin-scroll::-webkit-scrollbar{width:3px;height:3px}.pb-thin-scroll::-webkit-scrollbar-track{background:transparent}.pb-thin-scroll::-webkit-scrollbar-thumb{background:#c3cbd6;border-radius:3px}.pb-thin-scroll::-webkit-scrollbar-corner{background:transparent}"}</style>
       <div onClick={close} style={{position:"absolute",inset:0,background:"rgba(15,23,42,.45)",opacity:shown?1:0,transition:instant?"none":"opacity .26s ease"}} />
-      <div style={{position:"relative",marginLeft:"auto",width:"99vw",height:"100%",background:"#fff",display:"flex",flexDirection:"column",boxShadow:"-8px 0 30px rgba(0,0,0,.15)",transform:shown?"translateX(0)":"translateX(100%)",transition:(instant&&shown&&switching)?"none":"transform .3s cubic-bezier(.22,.61,.36,1)"}}>
+      <div style={{position:"relative",marginLeft:"auto",width:window.__PB_SHEET?"100%":"99vw",height:"100%",background:"#fff",display:"flex",flexDirection:"column",boxShadow:window.__PB_SHEET?"0 -10px 36px rgba(0,0,0,.28)":"-8px 0 30px rgba(0,0,0,.15)",transform:shown?"translate(0,0)":(window.__PB_SHEET?"translateY(100%)":"translateX(100%)"),transition:(instant&&shown&&switching)?"none":"transform .3s cubic-bezier(.22,.61,.36,1)"}}>
         {switching && (
           <div style={{position:"absolute",inset:0,zIndex:50,background:"rgba(255,255,255,.92)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:12}}>
             <svg width="34" height="34" viewBox="0 0 50 50"><circle cx="25" cy="25" r="20" fill="none" stroke="#e2e8f0" strokeWidth="4"/><circle cx="25" cy="25" r="20" fill="none" stroke="#1677FF" strokeWidth="4" strokeLinecap="round" strokeDasharray="40 126"><animateTransform attributeName="transform" type="rotate" from="0 25 25" to="360 25 25" dur="0.8s" repeatCount="indefinite"/></circle></svg>
             <span style={{font:"400 13px/18px Roboto",color:"#475569"}}>Loading audit {pbAuditLabel(r)}…</span>
           </div>
         )}
-        {!fullScreenDoc && <div style={{height:72,boxShadow:"0 4px 4px rgba(0,0,0,0.06)",display:"flex",alignItems:"center",padding:"0 24px",flexShrink:0,gap:14}}>
+        {!fullScreenDoc && PBS && (
+          <div style={{height:56,flexShrink:0,display:"flex",alignItems:"center",gap:14,padding:"0 18px 0 22px",background:"#fff",borderBottom:"1px solid #E3E8EF",color:"#333333"}}>
+            <span style={{width:32,height:32,borderRadius:"50%",background:"rgba(52,71,169,.16)",color:"#333333",display:"inline-flex",alignItems:"center",justifyContent:"center",font:"600 12px/16px Roboto",flexShrink:0}}>{String(r.name||"P").split(" ").map(x=>x[0]).slice(0,2).join("").toUpperCase()}</span>
+            <span style={{display:"flex",flexDirection:"column",minWidth:0}}>
+              <span style={{font:"600 15px/18px Roboto",color:"#333333",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}}>{r.name || "Patient"}</span>
+              <span style={{font:"400 12px/15px Roboto",color:"#5F6B7C",whiteSpace:"nowrap"}}>{r.mrn} · SOC {r.soc} · {r.branch}</span>
+            </span>
+            <span style={{display:"inline-flex",alignItems:"center",gap:7,height:26,padding:"0 12px",borderRadius:13,background:allMet?"#DDF3E8":"#FBE4E0",color:allMet?"#0F7A55":"#B83A27",font:"600 12px/16px Roboto",whiteSpace:"nowrap"}}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">{allMet ? <path d="M5 12.5l4.5 4.5L19 7.5"/> : <path d="M6 6l12 12M18 6L6 18"/>}</svg>
+              {allMet ? "Requirements met" : totalUnmet+" unmet"}
+            </span>
+            <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
+              <span style={{position:"relative",display:"inline-flex",alignItems:"center",gap:8,height:32,borderRadius:8,background:"rgba(52,71,169,.12)",padding:"0 12px",font:"500 12.5px/16px Roboto",color:"#333333",whiteSpace:"nowrap",minWidth:0,maxWidth:260}}>
+                <span style={{overflow:"hidden",textOverflow:"ellipsis",minWidth:0}}>{r.auditDate || "07/18/25"} · {r.auditTime || "09:04 AM"} · {r.trigger || "Pre-Bill"}</span> <span style={{fontSize:9,opacity:.7,flexShrink:0}}>▾</span>
+                <select value={pbRowKey(r)} onChange={(e)=>{ const nx = pbAuditsFor(r).find(x=>pbRowKey(x)===e.target.value); if (nx && onSwitchAudit) onSwitchAudit(nx); }} style={{position:"absolute",inset:0,width:"100%",height:"100%",opacity:0,cursor:"pointer",border:"none"}}>
+                  {pbAuditsFor(r).length ? pbAuditsFor(r).map(x=>(<option key={pbRowKey(x)} value={pbRowKey(x)}>{pbAuditLabel(x)}</option>)) : <option value={pbRowKey(r)}>{pbAuditLabel(r)}</option>}
+                </select>
+              </span>
+              <span style={{display:"inline-flex",background:"rgba(52,71,169,.12)",borderRadius:8,padding:2}}>
+                {[["Document",true]].map(([lb,v])=>(
+                  <button key={lb} type="button" onClick={()=>{ setDocMode(v); setDocPanelOpen(true); setShowAutoLog(false); setLogOpen(false); }} style={{height:28,padding:"0 14px",border:"none",borderRadius:6,cursor:"pointer",font:"500 12.5px/16px Roboto",background:(docMode===v && !showAutoLog && !logOpen)?"#fff":"transparent",boxShadow:(docMode===v && !showAutoLog && !logOpen)?"0 1px 3px rgba(52,71,169,.28)":"none",color:"#333333"}}>{lb}</button>
+                ))}
+                <button type="button" onClick={()=>{ setShowAutoLog(false); setLogOpen(true); setEditRow(null); }} style={{height:28,padding:"0 14px",border:"none",borderRadius:6,cursor:"pointer",font:"500 12.5px/16px Roboto",background:logOpen?"#fff":"transparent",boxShadow:logOpen?"0 1px 3px rgba(52,71,169,.28)":"none",color:"#333333"}}>Audit Log</button>
+              </span>
+              <span onClick={close} title="Close" style={{width:32,height:32,borderRadius:8,display:"inline-flex",alignItems:"center",justifyContent:"center",cursor:"pointer",background:"rgba(52,71,169,.12)"}}>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#333333" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+              </span>
+            </div>
+          </div>
+        )}
+        {!fullScreenDoc && !PBS && <div style={{height:window.__PB_SHEET?60:72,boxShadow:"0 4px 4px rgba(0,0,0,0.06)",display:"flex",alignItems:"center",padding:"0 24px",flexShrink:0,gap:14}}>
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#3F7EA1"/></svg>
           <span style={{font:"500 20px/24px Roboto",color:"rgba(0,0,0,.75)",textTransform:"capitalize"}}>{r.name || "Patient"} - {r.mrn}</span>
           <span style={{font:"500 20px/24px Roboto",color:"rgba(0,0,0,.75)",marginLeft:20}}>SOC : {r.soc}</span>
@@ -3127,11 +4353,15 @@ function PBDetailDrawer({ row, onClose, onOpenLog, onResultChange, onAllVerified
                 {pbAuditsFor(r).length ? pbAuditsFor(r).map(x=>(<option key={pbRowKey(x)} value={pbRowKey(x)}>{pbAuditLabel(x)}</option>)) : <option value={pbRowKey(r)}>{pbAuditLabel(r)}</option>}
               </select>
             </span>
+            <button type="button" onClick={()=>{ setDocMode(v=>!v); setDocPanelOpen(true); }} title="Work inside the document — questions, references and edit float over it" style={{display:"inline-flex",alignItems:"center",gap:7,borderRadius:6,border:"1px solid "+(docMode?"#1677FF":"#CFCFCF"),background:docMode?"#1677FF":"#fff",color:docMode?"#fff":"#334155",padding:"3px 14px",font:"500 14px/22px Roboto",cursor:"pointer",whiteSpace:"nowrap"}}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><path d="M6 2h9l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/><path d="M8 13h8M8 17h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
+              Document mode
+            </button>
             <span onClick={close} style={{cursor:"pointer",fontSize:22,color:"#333",marginLeft:14}}>✕</span>
           </div>
         </div>}
 
-        {fullScreenDoc ? null : !showAutoLog ? (
+        {(fullScreenDoc || PBS) ? null : !showAutoLog ? (
           <div style={{display:"flex",alignItems:"flex-end",padding:"8px 24px 0",background:"#fff",flexShrink:0}}>
             <button onClick={()=>setShowAutoLog(false)} style={{appearance:"none",WebkitAppearance:"none",outline:"none",boxShadow:"none",background:"#fff",border:"1px solid #CFCFCF",borderBottom:"none",borderRadius:"6px 6px 0 0",cursor:"pointer",padding:"9px 18px",font:"500 14px/18px Roboto",color:"#1677FF",marginRight:4,marginBottom:-1,position:"relative",zIndex:2}}>Pre Bill Audit</button>
             <a href="#" onClick={(e)=>{e.preventDefault(); setShowAutoLog(true);}} style={{marginLeft:"auto",marginBottom:10,font:"400 13px/16px Roboto",color:"#1677FF",textDecoration:"none",cursor:"pointer"}}>Automation Log</a>
@@ -3149,14 +4379,137 @@ function PBDetailDrawer({ row, onClose, onOpenLog, onResultChange, onAllVerified
         )}
 
         {showAutoLog ? (
-          <div style={{flex:1,overflow:"hidden",margin:"0 24px 24px",border:"1px solid #CFCFCF",borderRadius:"0 0 6px 6px",display:"flex",flexDirection:"column"}}>
+          <div style={{flex:1,overflow:"hidden",margin:PBS?0:"0 24px 24px",border:PBS?"none":"1px solid #CFCFCF",borderRadius:PBS?0:"0 0 6px 6px",display:"flex",flexDirection:"column"}}>
             <PBAutomationLogView patient={r} onRefClick={()=>{ if (onOpenLog) { onOpenLog(r.name); close(); } }} />
           </div>
         ) : (
-        <div style={{flex:1,overflow:"hidden",display:"flex",margin:fullScreenDoc?0:"0 24px 24px",padding:fullScreenDoc?0:16,gap:24,border:fullScreenDoc?"none":"1px solid #CFCFCF",borderRadius:fullScreenDoc?0:"0 0 6px 6px"}}>
+        <div data-pb-dochost="" style={{flex:1,overflow:"hidden",display:"flex",position:"relative",margin:(fullScreenDoc||PBS)?0:"0 24px 24px",padding:fullScreenDoc?0:(PBS?"0":16),gap:PBS?0:24,border:(fullScreenDoc||PBS)?"none":"1px solid #CFCFCF",borderRadius:(fullScreenDoc||PBS)?0:"0 0 6px 6px",background:PBS?"#DDE3EC":undefined}}>
+          {!fullScreenDoc && docMode && (
+            <div className="pb-thin-scroll" style={PBS ? {position:"relative",width:480,flexShrink:0,background:"#F3F5F9",borderRight:"1px solid #DCE2EA",overflowY:editRow?"hidden":"auto",overflowX:"hidden",display:"flex",flexDirection:"column",gap:12,padding:"0 16px 24px",zIndex:5,opacity:editRow?0:1,pointerEvents:editRow?"none":"auto",transition:"width .28s ease, opacity .2s ease"} : {position:"absolute",top:68,left:30,bottom:20,width:300,zIndex:30,overflowY:"auto",overflowX:"hidden",display:"flex",flexDirection:"column",gap:10,paddingRight:4}}>
+              {PBS && (
+                <div style={{position:"sticky",top:0,zIndex:3,background:"#F3F5F9",margin:"0 -16px",padding:"20px 24px 14px",display:"flex",alignItems:"baseline",gap:8}}>
+                  <span style={{font:"700 11px/14px Roboto",letterSpacing:".08em",textTransform:"uppercase",color:"#14233A"}}>Audit rules</span>
+                  <span style={{font:"400 12px/16px Roboto",color:"#7A8BA3"}}>{pbFlattenIndicators(groups).length} · {totalUnmet} unmet</span>
+                </div>
+              )}
+              {pbFlattenIndicators(groups).map((row)=>{
+                const res = resultOverride[row.indicator] || row.matches;
+                const sel = selected && selected.indicator===row.indicator;
+                const qs = pbSubCriteriaFor(row);
+                return (
+                  <div key={row.indicator} style={{flexShrink:0,background:"#fff",border:PBS?"1px solid "+(sel?"#0E8F7E":"#E3E8EF"):"1px solid "+(sel?"#1677FF":"#d8dee6"),boxShadow:PBS?(sel?"0 0 0 3px rgba(14,143,126,.14)":"0 1px 2px rgba(15,27,45,.04)"):(sel?"0 0 0 2px rgba(22,119,255,.18), 0 8px 20px rgba(15,23,42,.16)":"0 4px 12px rgba(15,23,42,.12)"),borderRadius:PBS?12:8,overflow:"hidden"}}>
+                    <div onClick={()=>{ if (sel && focusQ===null) setSelected(null); else { setSelected(row); setFocusQ(null); } }} title="Click to highlight all of this rule's values in the document" style={{display:"flex",alignItems:"center",gap:12,padding:PBS?"16px 14px 12px 16px":"8px 8px 8px 10px",cursor:"pointer",background:sel&&focusQ===null?(PBS?"#EEF7F5":"#F5F9FF"):"#fff",borderBottom:qs.length&&!PBS?"1px solid #eef1f5":"none"}}>
+                      <span style={{flex:1,minWidth:0,font:PBS?"600 14px/20px Roboto":"500 12px/16px Roboto",color:PBS?"#14233A":"#334155",overflowWrap:"anywhere",textWrap:"pretty"}}>{row.indicator}</span>
+                      <PBMatchPill value={res} source={row.reviewSource} />
+                    </div>
+                    {qs.map((q,qi)=>{
+                      const qsel = sel && focusQ===qi;
+                      return (
+                      <div key={qi} onClick={()=>{ if (qsel) { setSelected(null); setFocusQ(null); } else { setSelected(row); setFocusQ(qi); } }} title="Click to highlight this question's annotation" style={{display:"flex",alignItems:"center",gap:10,padding:PBS?"10px 14px 10px 16px":"6px 8px 6px 10px",margin:PBS?"0 16px":0,borderRadius:PBS?8:0,borderTop:(qi&&PBS)?"1px solid #E6EAF0":"none",cursor:"pointer",background:qsel?(PBS?"#DDF0EC":"#F5F9FF"):"#fff",boxShadow:qsel?"inset 3px 0 0 "+(PBS?"#0E8F7E":"#1677FF"):"none"}}>
+                        <span style={{flex:1,minWidth:0,display:"flex",flexDirection:"column",gap:3}}>
+                          <span style={{font:PBS?"400 13px/19px Roboto":"400 12px/16px Roboto",color:"#475569",overflowWrap:"anywhere",textWrap:"pretty"}}>{q.label}</span>
+                          {PBS && <span title={pbQWhy(row, groups, qi, q)} style={{font:"400 11.5px/16px Roboto",color:q.met?"#6B8F7B":"#B5655A",display:"-webkit-box",WebkitLineClamp:2,WebkitBoxOrient:"vertical",overflow:"hidden",textWrap:"pretty"}}>{pbQWhy(row, groups, qi, q)}</span>}
+                        </span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style={{flexShrink:0}} aria-label={q.met?"Met":"Unmet"}><title>{q.met?"Met":"Unmet"}</title>{q.met ? <path d="M5 12.5l4.5 4.5L19 7.5" stroke="#2E9E4A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/> : <path d="M6 6l12 12M18 6L6 18" stroke="#D6392C" strokeWidth="2.4" strokeLinecap="round"/>}</svg>
+                        
+                      </div>
+                    ); })}
+                    {PBS && <div style={{height:6}}></div>}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {!fullScreenDoc && docMode && !logOpen && chip && selected && !editRow && typeof focusQ==="number" && (()=>{
+            const items = pbAnnoGroup(selected, groups, focusQ);
+            if (!items.length) return null;
+            const q = pbSubCriteriaFor(selected)[focusQ] || {};
+            const pname = q.param || pbParamName(q.slotLabels || [q.label]);
+            if (reann && reann.newKey) {
+              const oi = reann.key.indexOf("."), of_ = (PB_DOC_FIELDS[reann.key.slice(0,oi)]||{})[reann.key.slice(oi+1)];
+              const ni = reann.newKey.indexOf("."), nf = (PB_DOC_FIELDS[reann.newKey.slice(0,ni)]||{})[reann.newKey.slice(ni+1)];
+              const canSave = reann.draft.trim() && reann.note.trim();
+              const save = ()=>{ if (!canSave) return;
+                const oInf = pbLineInfo(reann.key), nInf = pbLineInfo(reann.newKey);
+                addLog(selected.indicator, { sid:null, type:"Unlinked & re-annotated", tag:reann.tag, line:pbLineText(oInf)+" → "+pbLineText(nInf), subRule:q.label, action:"Annotation changed", field:pname, prev:oInf.label+" "+oInf.value, next:reann.draft.trim(), note:reann.note.trim() });
+                setKeyRemap(m=>({ ...m, [selected.indicator]:{ ...(m[selected.indicator]||{}), [reann.key]:reann.newKey } }));
+                endReann(reann.tag); };
+              return (
+                <div style={{position:"absolute",left:chip.x,top:chip.y,zIndex:35,width:400,background:"#fff",border:"1px solid #E3E8EF",borderRadius:10,boxShadow:"0 14px 34px rgba(15,27,45,.22)",padding:"10px 12px 10px"}}>
+                  <div style={{display:"flex",alignItems:"center",gap:8,padding:"0 2px 8px"}}>
+                    <span style={{minWidth:18,height:16,padding:"0 5px",boxSizing:"border-box",borderRadius:8,background:"#E2A700",color:"#fff",font:"600 10px/16px Roboto",textAlign:"center"}}>{reann.tag}</span>
+                    <span style={{flex:1,minWidth:0,font:"500 12px/16px Roboto",color:"#334155"}}>Change annotation · {pname}</span>
+                  </div>
+                  <div style={{font:"500 11px/14px Roboto",color:"#8a95a3",marginBottom:6}}>New value</div>
+                  <textarea autoFocus value={reann.draft} rows={2} onChange={ev=>setReann({ ...reann, draft:ev.target.value })} style={{width:"100%",boxSizing:"border-box",resize:"vertical",border:"1px solid #3547B8",borderRadius:6,padding:"6px 8px",font:"400 12px/17px Roboto",color:"#0f172a",outline:"none"}} />
+                  <div style={{font:"500 11px/14px Roboto",color:"#8a95a3",margin:"10px 0 6px"}}>Rationale <span style={{color:"#D6392C"}}>*</span></div>
+                  <textarea value={reann.note} rows={2} placeholder="Why is this annotation being changed?" onChange={ev=>setReann({ ...reann, note:ev.target.value })} style={{width:"100%",boxSizing:"border-box",resize:"vertical",border:"1px solid #d8dee6",borderRadius:6,padding:"6px 8px",font:"400 12px/17px Roboto",color:"#0f172a",outline:"none"}} />
+                  <div style={{display:"flex",justifyContent:"flex-end",gap:6,marginTop:8}}>
+                    <button type="button" onClick={()=>endReann(reann.tag)} title="Cancel" style={{width:28,height:28,border:"1px solid #d8dee6",borderRadius:6,background:"#fff",cursor:"pointer",padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                    <button type="button" onClick={save} disabled={!canSave} title="Save" style={{width:28,height:28,border:"none",borderRadius:6,background:canSave?"#3547B8":"#cbd5e1",cursor:canSave?"pointer":"default",padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <div style={{position:"absolute",left:chip.x,top:chip.y,zIndex:35,width:400,background:"#fff",border:"1px solid #E3E8EF",borderRadius:10,boxShadow:"0 14px 34px rgba(15,27,45,.22)",padding:"10px 12px 8px"}}>
+                {!tipEdit && (()=>{ const ak = selected.indicator+"|"+focusQ; const ok = typeof q.met==="boolean" ? q.met : !!(q.pass && q.answer!=null && q.pass.includes(ansOv[ak]!=null?ansOv[ak]:q.answer)); const ans = ansOv[ak] != null ? ansOv[ak] : String(q.answer != null ? q.answer : (q.value != null ? q.value : "—")); const editing = ansEdit && ansEdit.k===ak; return (
+                  <div style={{margin:"-10px -12px 8px",background:"#EEF2F9",borderBottom:"1px solid #D9E0EC",borderRadius:"10px 10px 0 0"}}>
+                    <div style={{padding:"12px 14px 12px"}}>
+                    <div style={{font:"500 12.5px/18px Roboto",color:"#334155",overflowWrap:"anywhere",textWrap:"pretty"}}>{q.label}</div>
+                    <div style={{display:"flex",alignItems:"center",gap:6,marginTop:8}}>
+                      {editing ? (
+                        <React.Fragment>
+                          {q.options ? (
+                            <select value={ansEdit.v} onChange={ev=>setAnsEdit({ k:ak, v:ev.target.value })} style={{flex:1,minWidth:0,height:26,border:"1px solid #3547B8",borderRadius:6,padding:"0 6px",font:"500 12px/16px Roboto",color:"#0f172a",background:"#fff",outline:"none"}}>{q.options.map(o=><option key={o} value={o}>{o}</option>)}</select>
+                          ) : (
+                            <input value={ansEdit.v} onChange={ev=>setAnsEdit({ k:ak, v:ev.target.value })} style={{flex:1,minWidth:0,height:26,boxSizing:"border-box",border:"1px solid #3547B8",borderRadius:6,padding:"0 8px",font:"500 12px/16px Roboto",color:"#0f172a",outline:"none"}} />
+                          )}
+                          <button type="button" onClick={()=>setAnsEdit(null)} title="Cancel" style={{width:24,height:24,border:"1px solid #d8dee6",borderRadius:6,background:"#fff",cursor:"pointer",padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2.8" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                          <button type="button" onClick={()=>{ if (ansEdit.v.trim()) setAnsOv(m=>({ ...m, [ak]:ansEdit.v.trim() })); setAnsEdit(null); }} title="Save" style={{width:24,height:24,border:"none",borderRadius:6,background:"#3547B8",cursor:"pointer",padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                        </React.Fragment>
+                      ) : (
+                        <React.Fragment>
+                          <span style={{minWidth:0,display:"inline-flex",alignItems:"center",height:26,padding:"0 12px",borderRadius:13,background:ok?"#fff":"#fff",border:"1.5px solid "+(ok?"#2E9E4A":"#D6392C"),color:ok?"#1B6B32":"#B3261E",font:"600 13px/18px Roboto",boxSizing:"border-box",overflowWrap:"anywhere"}}>{ans}</span>
+                          <button type="button" onClick={()=>setAnsEdit({ k:ak, v:ans })} title="Edit answer" style={{width:24,height:24,border:"none",background:"transparent",cursor:"pointer",padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3547B8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5"/><path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5z"/></svg></button>
+                        </React.Fragment>
+                      )}
+                    </div>
+                    </div>
+                  </div>
+                ); })()}
+                {items.filter(it=>!tipEdit || (it.key===tipEdit.key && it.tag===tipEdit.tag)).map((it)=>{ const on = it.key===focusAnno; return (
+                  <div key={it.tag+it.key} onClick={()=>{ setFocusAnno(it.key); window.__pbFocusTag && window.__pbFocusTag(it.tag); }} style={{display:"grid",gridTemplateColumns:"auto 1fr auto",columnGap:8,alignItems:"center",padding:"7px 4px",borderTop:"1px solid #F1F4F8",cursor:"pointer"}}>
+                    <span style={{minWidth:18,height:16,padding:"0 5px",boxSizing:"border-box",borderRadius:8,background:on?"#E2A700":"#E5E8ED",color:on?"#fff":"#8794A6",font:"600 10px/16px Roboto",textAlign:"center"}}>{it.tag}</span>
+                    <span style={{minWidth:0,font:on?"600 12px/16px Roboto":"400 12px/16px Roboto",color:on?"#0F1B2D":"#94A3B8",overflowWrap:"anywhere"}}>{it.label}</span>
+                    <span style={{display:"inline-flex",alignItems:"center",gap:8,justifySelf:"end"}}>
+                      {tipEdit ? null : <span title={String(it.full)} style={{font:on?"600 12px/16px Roboto":"400 12px/16px Roboto",color:on?"#0F1B2D":"#94A3B8",textAlign:"right",overflowWrap:"anywhere",display:"-webkit-box",WebkitLineClamp:3,WebkitBoxOrient:"vertical",overflow:"hidden",maxWidth:190}}>{String(it.full)}</span>}
+                      {on && !tipEdit && <button type="button" onClick={(ev)=>{ ev.stopPropagation(); setReann({ key:it.key, tag:it.tag, newKey:null }); }} title="Change annotation — pick another line" style={{width:22,height:22,border:"none",background:"transparent",cursor:"pointer",padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3547B8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/></svg></button>}
+                      {on && !tipEdit && <button type="button" onClick={(ev)=>{ ev.stopPropagation(); setTipEdit({ key:it.key, tag:it.tag, draft:String(it.full), note:"" }); }} title="Edit" style={{width:22,height:22,border:"none",background:"transparent",cursor:"pointer",padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3547B8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5"/><path d="M18.5 3.5a2.1 2.1 0 0 1 3 3L12 16l-4 1 1-4 9.5-9.5z"/></svg></button>}
+                    </span>
+                  </div>
+                ); })}
+                {tipEdit && (()=>{ const it = items.find(x=>x.key===tipEdit.key && x.tag===tipEdit.tag); if (!it) return null; const save = ()=>{ const v = tipEdit.draft.trim(); if (!v || !tipEdit.note.trim()) return; if (v===String(it.full)) { setTipEdit(null); return; }
+                    const i = it.key.indexOf("."), f = (PB_DOC_FIELDS[it.key.slice(0,i)]||{})[it.key.slice(i+1)]; const fl = String(it.fieldLabel||""); const raw = v.toLowerCase().startsWith(fl.toLowerCase()+" ") ? v.slice(fl.length+1).trim() : v;
+                    if (f) { f.value = raw; if (f.valueUnmet) f.valueUnmet = raw; }
+                    addLog(selected.indicator, { sid:null, type:"Edit text", tag:it.tag, line:it.fieldLabel+" · "+it.doc+(it.page?" p."+it.page:""), subRule:q.label, action:"Reference edited", field:it.label, prev:String(it.full), next:v, note:tipEdit.note.trim() }); setTipEdit(null); bumpDoc(n=>n+1); };
+                  return (
+                  <div style={{padding:"2px 4px 2px"}}>
+                    <div style={{font:"500 11px/14px Roboto",color:"#8a95a3",marginBottom:6}}>Edit {it.tag} · {it.label}</div>
+                    <textarea autoFocus value={tipEdit.draft} rows={2} onChange={(ev)=>setTipEdit({ ...tipEdit, draft:ev.target.value })} onKeyDown={(ev)=>{ if (ev.key==="Escape") setTipEdit(null); if (ev.key==="Enter" && (ev.metaKey||ev.ctrlKey)) save(); }} style={{width:"100%",boxSizing:"border-box",resize:"vertical",border:"1px solid #3547B8",borderRadius:6,padding:"6px 8px",font:"400 12px/17px Roboto",color:"#0f172a",outline:"none"}} />
+                    <div style={{font:"500 11px/14px Roboto",color:"#8a95a3",margin:"10px 0 6px"}}>Rationale <span style={{color:"#D6392C"}}>*</span></div>
+                    <textarea value={tipEdit.note} rows={2} placeholder="Why is this being changed?" onChange={(ev)=>setTipEdit({ ...tipEdit, note:ev.target.value })} style={{width:"100%",boxSizing:"border-box",resize:"vertical",border:"1px solid #d8dee6",borderRadius:6,padding:"6px 8px",font:"400 12px/17px Roboto",color:"#0f172a",outline:"none"}} />
+                    <div style={{display:"flex",justifyContent:"flex-end",gap:6,marginTop:8}}>
+                      <button type="button" onClick={()=>setTipEdit(null)} title="Cancel" style={{width:28,height:28,border:"1px solid #d8dee6",borderRadius:6,background:"#fff",cursor:"pointer",padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#64748b" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+                      <button type="button" onClick={save} disabled={!tipEdit.draft.trim() || !tipEdit.note.trim()} title="Save" style={{width:28,height:28,border:"none",borderRadius:6,background:(tipEdit.draft.trim() && tipEdit.note.trim())?"#3547B8":"#cbd5e1",cursor:"pointer",padding:0,display:"inline-flex",alignItems:"center",justifyContent:"center"}}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>
+                    </div>
+                  </div>); })()}
+              </div>
+            );
+          })()}
           {!fullScreenDoc && (
-          <div style={{width:"42%",minWidth:380,maxWidth:740,display:"flex",flexDirection:"column",position:"relative",transition:"width .22s ease, min-width .22s ease"}}>
-            <div style={{display:"flex",alignItems:"center",gap:14,rowGap:10,flexWrap:"wrap",paddingBottom:14,flexShrink:0,opacity:editRow?0.18:1,pointerEvents:editRow?"none":"auto",transition:"opacity .12s"}}>
+          <div data-pb-docpanel="" style={docMode ? (PBS ? {display:"flex",position:"absolute",left:0,right:0,top:0,bottom:0,zIndex:40,flexDirection:"column",pointerEvents:"none"} : {display:"flex",position:"absolute",inset:0,zIndex:40,flexDirection:"column",pointerEvents:"none"}) : {width:"42%",minWidth:380,maxWidth:740,display:"flex",flexDirection:"column",position:"relative",transition:"width .22s ease, min-width .22s ease"}}>
+            <div style={{display:docMode?"none":"flex",alignItems:"center",gap:14,rowGap:10,flexWrap:"wrap",paddingBottom:14,flexShrink:0,opacity:editRow?0.18:1,pointerEvents:editRow?"none":"auto",transition:"opacity .12s"}}>
               {(()=>{ const all = pbFlattenIndicators(groups);
                 const unmetRows = all.filter(r=>r.matches==="Unmet");
                 const on = showOnlyUnmet==="unmet";
@@ -3180,7 +4533,7 @@ function PBDetailDrawer({ row, onClose, onOpenLog, onResultChange, onAllVerified
               })()}
             </div>
             <div style={{flex:1,minHeight:0,position:"relative",display:"flex",flexDirection:"column"}}>
-            <div className="pb-thin-scroll" style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden",paddingRight:1}}>
+            <div className="pb-thin-scroll" style={{flex:1,minHeight:0,overflowY:"auto",overflowX:"hidden",paddingRight:1,display:docMode?"none":undefined}}>
               <div style={{border:"1px solid #e5e7eb",borderRadius:6,overflow:"hidden"}}>
               <div style={{display:"grid",gridTemplateColumns:PB_ROW_GRID,gap:10,padding:"10px 10px",font:"400 12px/16px Roboto",color:"rgba(0,0,0,.65)",background:"#fafbfc",borderBottom:"1px solid #e5e7eb",position:"sticky",top:0,zIndex:2,opacity:editRow?0.18:1,pointerEvents:editRow?"none":"auto",transition:"opacity .12s"}}>
                 <div></div><div>Role</div><div>Rule</div><div>Summary</div>
@@ -3193,16 +4546,45 @@ function PBDetailDrawer({ row, onClose, onOpenLog, onResultChange, onAllVerified
               </div>
             </div>
             {editRow && (
-              <div style={{position:"absolute",inset:0,zIndex:20,display:"flex",alignItems:"center",justifyContent:"center",padding:"6px 2px",pointerEvents:"none"}}>
-                <div className="pb-thin-scroll" style={{pointerEvents:"auto",width:"100%",maxHeight:"100%",overflowY:"auto",background:"#fff",border:"1px solid #e6ebf1",borderRadius:10,boxShadow:"0 18px 44px rgba(15,23,42,.20)"}}>
-                  <div style={{display:"flex",alignItems:"flex-start",gap:10,padding:"12px 14px",borderBottom:"1px solid #eef1f5",background:"#F5F9FF",position:"sticky",top:0,zIndex:2}}>
+              <div style={{position:"absolute",inset:0,zIndex:20,display:"flex",alignItems:"center",justifyContent:"center",padding:docMode?0:"6px 2px",pointerEvents:"none"}}>
+                <div className="pb-thin-scroll" style={{pointerEvents:"auto",overflowY:"auto",background:"#fff",...(docMode ? (PBS ? {position:"absolute",left:0,top:0,bottom:0,width:480,border:"none",borderRight:"1px solid #DCE2EA",borderRadius:0,boxShadow:"none",animation:"pbSlideIn .3s cubic-bezier(.22,.61,.36,1)"} : {position:"absolute",left:editPos.x,top:editPos.y,width:360,maxHeight:"calc(100% - "+(editPos.y+12)+"px)",border:"1px solid #e6ebf1",borderRadius:10,boxShadow:"0 18px 44px rgba(15,23,42,.20)"}) : {width:"100%",maxHeight:"100%",border:"1px solid #e6ebf1",borderRadius:10,boxShadow:"0 18px 44px rgba(15,23,42,.20)"})}}>
+                  <div onMouseDown={dragEdit} title={(docMode&&!PBS)?"Drag to move":undefined} style={{display:"flex",alignItems:"flex-start",gap:10,padding:"12px 14px",borderBottom:"1px solid #eef1f5",background:"#F5F9FF",position:"sticky",top:0,zIndex:2,cursor:(docMode&&!PBS)?"grab":"default"}}>
+                    {docMode && typeof editRow._focusQ==="number" && <svg data-nodrag="" onClick={()=>setRuleAcc(v=>!v)} width="14" height="14" viewBox="0 0 24 24" fill="none" style={{flexShrink:0,marginTop:2,cursor:"pointer",transform:ruleAcc?"rotate(0deg)":"rotate(-90deg)",transition:"transform .15s"}}><path d="M6 9l6 6 6-6" stroke="#64748b" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg>}
                     <div style={{minWidth:0,flex:1}}>
+                      {docMode && typeof editRow._focusQ==="number" ? (
+                        <div style={{font:"600 13px/18px Roboto",color:"#1A2330",overflowWrap:"anywhere",textWrap:"pretty"}}>{editRow.indicator}</div>
+                      ) : (<React.Fragment>
                       <div style={{font:"500 13px/18px Roboto",color:"#1A2330",overflowWrap:"anywhere",textWrap:"pretty"}}>{editRow.indicator}</div>
                       <div style={{font:"400 12px/17px Roboto",color:"#64748b",overflowWrap:"anywhere",textWrap:"pretty",marginTop:3}}>{pbFoundValue(editRow)}</div>
+                      </React.Fragment>)}
                     </div>
-                    <PBMatchPill value={editRow.matches} source={editRow.reviewSource} />
-                    <span onClick={()=>setEditRow(null)} title="Close" style={{cursor:"pointer",fontSize:16,lineHeight:1,color:"#64748b",padding:2}}>✕</span>
+                    <PBMatchPill value={resultOverride[editRow.indicator] || editRow.matches} source={editRow.reviewSource} />
+                    <span data-nodrag="" onClick={()=>setEditRow(null)} title="Close" style={{cursor:"pointer",fontSize:16,lineHeight:1,color:"#64748b",padding:2}}>✕</span>
                   </div>
+                  {docMode && ruleAcc && typeof editRow._focusQ==="number" && (
+                    <div style={{padding:"4px 14px 8px",borderBottom:"1px solid #eef1f5",background:"#fff"}}>
+                      {pbSubCriteriaFor(editRow).map((q,qi)=>(
+                        <div key={qi} style={{display:"flex",alignItems:"center",gap:8,padding:"5px 0",font:qi===editRow._focusQ?"500 12px/16px Roboto":"400 12px/16px Roboto",color:qi===editRow._focusQ?"#1A2330":"#64748b"}}>
+                          <span style={{flex:1,minWidth:0,overflowWrap:"anywhere"}}>{q.label}</span>
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style={{flexShrink:0}}>{q.met ? <path d="M5 12.5l4.5 4.5L19 7.5" stroke="#2E9E4A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/> : <path d="M6 6l12 12M18 6L6 18" stroke="#D6392C" strokeWidth="2.4" strokeLinecap="round"/>}</svg>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {docMode && typeof editRow._focusQ==="number" && (()=>{
+                    const q = pbSubCriteriaFor(editRow)[editRow._focusQ]; if (!q) return null;
+                    const pname = q.param || pbParamName(q.slotLabels || [q.label]);
+                    const ok = typeof q.met==="boolean" ? q.met : !!(q.pass && q.answer!=null && q.pass.includes(q.answer));
+                    return (
+                      <div style={{padding:"12px 16px 14px",borderBottom:"1px solid #E6EAF0",background:"#fff"}}>
+                        <div style={{display:"flex",alignItems:"center",gap:10}}>
+                          <span style={{font:"500 10px/14px Roboto",color:"#8a95a3",textTransform:"uppercase",letterSpacing:".06em"}}>Parameter</span>
+                          <span style={{flex:1,minWidth:0,font:"600 13px/18px Roboto",color:"#14233A",overflowWrap:"anywhere"}}>{pname}</span>
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style={{flexShrink:0}} aria-label={ok?"Met":"Unmet"}><title>{ok?"Met":"Unmet"}</title>{ok ? <path d="M5 12.5l4.5 4.5L19 7.5" stroke="#2E9E4A" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/> : <path d="M6 6l12 12M18 6L6 18" stroke="#D6392C" strokeWidth="2.4" strokeLinecap="round"/>}</svg>
+                        </div>
+                      </div>
+                    );
+                  })()}
                   <PBEditPanel row={editRow} floating compact annotateOn={annotateMode} onAnnotateMode={(v,sub,slot)=>{ setAnnotateMode(v); setAnnotSubIdx(v && sub!==undefined ? sub : null); setAnnotSlotIdx(v && slot!==undefined ? slot : null); }} onPickFromDoc={(fn, focusKey)=>{ setPickTarget(fn ? ()=>fn : null); setPickFocus(fn ? (focusKey||null) : null); setLiveAnnotations({}); setAnnotateMode(!!fn); }} onFocusRef={(k)=>setPickFocus(k||null)} onStatusChange={(v)=>setResultOverride(m=>({ ...m, [editRow.indicator]: v }))} onRefKeyChange={(from,to)=>setKeyRemap(m=>({ ...m, [editRow.indicator]: { ...(m[editRow.indicator]||{}), [from]:to } }))} onClose={()=>setEditRow(null)} refs={(confirmedRefs||{})[editRow.indicator]||[]} onRemoveRef={(idx)=>onRemoveRef(editRow.indicator,idx)} onLog={(partial)=>{ addLog(editRow.indicator, partial); if (partial && partial.field==="Audit result" && partial.next) { const v = /unmet/i.test(partial.next) ? "Unmet" : "Met"; setResultOverride(m=>({ ...m, [editRow.indicator]: v })); // an Unmet rule re-annotated and saved as Requirement Met counts as resolved
                     if (v==="Met" && /unmet/i.test(String(partial.prev||""))) setResolvedMap(m=>({ ...m, [editRow.indicator]: { by:"Fiona Gallagher", at:stamp(), note:(partial.note||"").trim(), via:"edit" } }));
                     else if (v==="Unmet") setResolvedMap(m=>{ const rest={...m}; delete rest[editRow.indicator]; return rest; }); } }} />
@@ -3213,8 +4595,8 @@ function PBDetailDrawer({ row, onClose, onOpenLog, onResultChange, onAllVerified
           </div>
           )}
 
-          <div style={{flex:1,display:"flex",flexDirection:"column",minWidth:0,background:"#f4f5f7",borderRadius:6,overflow:"hidden"}}>
-            <PBDocumentViewer docs={activeDocs} patient={r} onCloseDrawer={close} indicator={selected ? selected.indicator : null} row={selected} flatRows={pbFlattenIndicators(groups)} onSelectRow={setSelected} fullScreen={fullScreenDoc} onToggleFullScreen={()=>setFullScreenDoc(v=>!v)} onClearFilter={()=>setSelected(null)} groups={groups} editRow={editRow} annotations={liveAnnotations} onFieldClick={onFieldClick} onConfirm={onConfirmAnnotations} annotateOn={annotateMode} picking={!!pickTarget || !!pickFocus} pickFocus={pickFocus} keyRemap={editRow ? (keyRemap[editRow.indicator]||{}) : {}} annotTag={(n)=>{ if (annotSubIdx===null || !editRow) return null; const lt=(i)=>String.fromCharCode(97+i); const q = pbSubCriteriaFor(editRow)[annotSubIdx]; const ev = pbEvidenceFor(editRow); const base = (q && q.logic) ? (q.slotTexts||[]).filter(Boolean).length : q ? pbRefsForSub(q,(ev.sources||[]).map((f,k)=>({ f, k })),x=>x.k).length : 0; const extra = ((confirmedRefs||{})[editRow.indicator]||[]).filter(x=>x.sub===annotSubIdx).length; return (annotSubIdx+1)+lt(base+extra+n-1); }}
+          <div style={{flex:1,display:"flex",flexDirection:"column",minWidth:0,background:PBS?"transparent":"#f4f5f7",borderRadius:PBS?0:6,overflow:"hidden"}}>
+            <PBDocumentViewer forceTab={PBS ? (logOpen?1:0) : undefined} reann={reann} onReannPick={(k)=>{ const ni=k.indexOf("."), nf=(PB_DOC_FIELDS[k.slice(0,ni)]||{})[k.slice(ni+1)]; setReann(r=>r?({ ...r, newKey:k, draft:nf?(nf.label+" "+pbDocValue(nf)):"", note:"" }):r); }} onCancelReann={(tg)=>endReann(tg)} onCancelAnnotate={()=>{ setAnnotateMode(false); setAnnotSubIdx(null); setAnnotSlotIdx(null); }} floatCards={docMode} docs={activeDocs} patient={r} onCloseDrawer={close} indicator={selected ? selected.indicator : null} row={selected} flatRows={pbFlattenIndicators(groups)} onSelectRow={setSelected} fullScreen={fullScreenDoc} onToggleFullScreen={()=>setFullScreenDoc(v=>!v)} onClearFilter={()=>setSelected(null)} groups={groups} editRow={docMode ? null : editRow} annotations={liveAnnotations} onFieldClick={onFieldClick} onConfirm={onConfirmAnnotations} annotateOn={annotateMode} picking={!!pickTarget || !!pickFocus} pickFocus={pickFocus} keyRemap={editRow ? (keyRemap[editRow.indicator]||{}) : {}} annotTag={(n)=>{ if (annotSubIdx===null || !editRow) return null; const lt=(i)=>String.fromCharCode(97+i); const q = pbSubCriteriaFor(editRow)[annotSubIdx]; const ev = pbEvidenceFor(editRow); const base = (q && q.logic) ? (q.slotTexts||[]).filter(Boolean).length : q ? pbRefsForSub(q,(ev.sources||[]).map((f,k)=>({ f, k })),x=>x.k).length : 0; const extra = ((confirmedRefs||{})[editRow.indicator]||[]).filter(x=>x.sub===annotSubIdx).length; return (annotSubIdx+1)+lt(base+extra+n-1); }}
               logExtra={logEntries.concat(Object.keys(resolvedMap).map(ind=>({ indicator:ind, action:"Resolved", field:"Audit result", prev:"Unmet", next:"Resolved", by:resolvedMap[ind].by, src:resolvedMap[ind].note || "Findings resolved by auditor", at:resolvedMap[ind].at })))} />
           </div>
         </div>
@@ -3352,16 +4734,15 @@ const PB_AL_COLS = [
   { key:"mrn",     label:"MRN",                 w:"minmax(110px,1fr)",   sort:true },
   { key:"name",    label:"Patient Name",        w:"minmax(110px,1fr)",   sort:true },
   { key:"trigger", label:"Audit Type",          w:"minmax(90px,0.85fr)", sort:true },
-  { key:"stage",   label:"Stage Name",          w:"minmax(150px,1.3fr)", sort:true, wrap:true },
   { key:"ts",      label:"Start Time",          w:"minmax(100px,0.95fr)",sort:true },
   { key:"te",      label:"End Time",            w:"minmax(100px,0.95fr)",sort:true },
   { key:"status",  label:"AT Status",           w:"104px",               sort:false, align:"center" },
-  { key:"reason",  label:"Reason",              w:"minmax(340px,2.6fr)", sort:false, wrap:true },
+  { key:"reason",  label:"Reason",              w:"minmax(160px,1.5fr)", sort:false, wrap:true },
   { key:"haltedAt",label:"Execution halted at", w:"minmax(125px,1.15fr)",sort:false, wrap:true },
   { key:"action",  label:"Action required",     w:"minmax(120px,1.1fr)", sort:false, wrap:true },
 ];
 const PB_AL_STICKY = PB_AL_COLS[PB_AL_COLS.length-1].key;
-const PB_AL_MIN_WIDTH = 1500;
+const PB_AL_MIN_WIDTH = 1150;
 const PB_AL_GRID = PB_AL_COLS.map(c=>c.w).join(" ");
 function PBALHeader({ sortKey, sortDir, onSort }) {
   return (
@@ -3377,8 +4758,6 @@ function PBALHeader({ sortKey, sortDir, onSort }) {
   );
 }
 function PBALRow({ row, onOpenRow }) {
-  const [tip, setTip] = useF(false);
-  const rs = row.reasons || [];
   const cell = {font:"500 12px/16px Roboto",color:"#333333",display:"flex",alignItems:"center",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",minWidth:0,padding:"0 2px"};
   const wrapCell = {font:"400 12px/16px Roboto",color:"#334155",display:"flex",alignItems:"center",minWidth:0,padding:"0 2px",whiteSpace:"normal",overflowWrap:"anywhere",textWrap:"pretty"};
   const AT_ICON = {
@@ -3394,11 +4773,10 @@ function PBALRow({ row, onOpenRow }) {
       <div style={cell}>{row.mrn}</div>
       <div style={cell}>{row.name}</div>
       <div style={cell}>{row.trigger}</div>
-      <div style={wrapCell}>{row.stage}</div>
       <div style={cell}>{row.ts}</div>
       <div style={cell}>{row.te}</div>
       <div style={{...cell,justifyContent:"center",gap:6}}><img src={AT_ICON[row.status]||AT_ICON.completed} alt="" style={{width:18,height:18,objectFit:"contain"}} />{AT_LABEL[row.status]||AT_LABEL.completed}</div>
-      <div style={{...wrapCell,color:row.status==="needs-attention"?"#D6392C":"#94a3b8",flexWrap:"nowrap",gap:6,alignItems:"center"}}>{rs.length===0 ? row.reason : tip ? (<div style={{display:"flex",flexDirection:"column",gap:4,minWidth:0}}>{rs.map((x,k)=><span key={k}>{x}</span>)}{rs.length>1 && <span onClick={()=>setTip(false)} style={{color:"#2563eb",cursor:"pointer",font:"500 11px/16px Roboto"}}>Show less</span>}</div>) : (<><span title={rs[0]} style={{maxWidth:rs.length>1?"100%":"100%",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",display:"block",minWidth:0,flex:"0 1 auto"}}>{rs[0]}</span>{rs.length>1 && <span onClick={()=>setTip(true)} title="Show all reasons" style={{display:"inline-flex",alignItems:"center",background:"#FDECEA",color:"#D6392C",border:"1px solid #F5C2BD",borderRadius:2,padding:"0 6px",font:"500 11px/18px Roboto",cursor:"pointer",whiteSpace:"nowrap"}}>+ {rs.length-1} more</span>}</>)}</div>
+      <div style={{...wrapCell,color:row.status==="needs-attention"?"#D6392C":"#94a3b8"}}>{row.reason}</div>
       <div style={{...wrapCell,color:row.status==="needs-attention"?"#334155":"#94a3b8"}}>{row.haltedAt}</div>
       <div style={{...wrapCell,color:row.status==="needs-attention"?"#334155":"#94a3b8",position:"sticky",right:-12,background:"#fff",boxShadow:"-8px 0 8px -6px rgba(15,23,42,.14)",paddingRight:14,zIndex:2}}>{row.action}</div>
     </div>
@@ -3425,8 +4803,7 @@ function PBCenterAutomationLogView({ rows, onOpenRow, initialSearch }) {
       ts: (r.auditDate||"07/18/25")+" "+(r.auditTime||"09:04 AM"),
       te: status==="in-progress" ? "—" : (r.auditDate||"07/18/25")+" "+(r.auditEndTime||"09:11 AM"),
       haltedAt: attention ? "Download 485 order from HCHB" : "—",
-      reasons: pbReasonsOf(r),
-      reason: attention ? pbReasonsOf(r)[0] : "—",
+      reason: attention ? "Unable to fetch documentation for audit" : "—",
       action: attention ? "Audit the record manually" : "—",
     };
   }), [rows]);
@@ -3470,7 +4847,7 @@ function PreBillAuditSection({ sub, onSub }) {
     { label: "Prebill Audit Request View", icon: "☰" },
     { label: "Automation Log",             icon: ""  },
   ];
-  const [review, setReview] = useF(false);
+  const [review, setReview] = useF(()=>window.__v2TakeReview?window.__v2TakeReview():false);
   const [logFocusName, setLogFocusName] = useF("");
   const [openRow, setOpenRow] = useF(null);
   return (

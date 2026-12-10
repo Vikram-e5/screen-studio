@@ -282,7 +282,8 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
               </sc-for>
             </div>
           </sc-if>
-          <textarea value="{{ draft }}" onChange="{{ onDraft }}" onKeyDown="{{ onKeyDown }}" onPaste="{{ onPaste }}" onFocus="{{ onFocusBox }}" onBlur="{{ onBlurBox }}" placeholder="{{ placeholder }}" rows="{{ taRows }}" data-dark="1" style="resize:none;border:none;background:transparent;padding:10px 12px 4px;font:400 13px/19px Roboto;color:#fff"></textarea>
+          <sc-if value="{{ readOnly }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:10px;padding:10px 12px;flex-wrap:wrap"><span style="flex:1;min-width:160px;font:400 12px/17px Roboto;color:#E6EAF0">Read only. Make your own copy to edit.</span><button onClick="{{ copyRO }}" style="background:#1677FF;color:#fff;border:none;border-radius:4px;padding:6px 12px;font:500 12px Roboto;cursor:pointer;white-space:nowrap">Make my copy</button></div></sc-if>
+          <sc-if value="{{ canEdit }}" hint-placeholder-val="{{ true }}"><textarea value="{{ draft }}" onChange="{{ onDraft }}" onKeyDown="{{ onKeyDown }}" onPaste="{{ onPaste }}" onFocus="{{ onFocusBox }}" onBlur="{{ onBlurBox }}" placeholder="{{ placeholder }}" rows="{{ taRows }}" data-dark="1" style="resize:none;border:none;background:transparent;padding:10px 12px 4px;font:400 13px/19px Roboto;color:#fff"></textarea>
           <div style="display:flex;align-items:center;gap:4px;padding:6px 8px 8px;flex-wrap:wrap">
             <div style="position:relative">
               <button onClick="{{ toggleAttach }}" title="Add image or Figma" style="width:28px;height:28px;display:flex;align-items:center;justify-content:center;background:{{ attachBg }};border:1px solid rgba(255,255,255,.25);border-radius:14px;color:#fff;cursor:pointer">
@@ -323,7 +324,7 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
             <sc-if value="{{ loading }}" hint-placeholder-val="{{ false }}">
               <button onClick="{{ stop }}" title="Stop" style="width:32px;height:32px;flex:none;display:flex;align-items:center;justify-content:center;background:#CF1322;border:none;color:#fff;border-radius:6px;cursor:pointer" style-hover="background:#E5303F"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><rect x="5" y="5" width="14" height="14" rx="2"></rect></svg></button>
             </sc-if>
-          </div>
+          </div></sc-if>
         </div>
       </div>
     </div>
@@ -554,7 +555,9 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
               <sc-if value="{{ accOpen_git }}" hint-placeholder-val="{{ false }}"><div style="border-top:1px solid #EEF0F3;padding:12px 16px 14px;display:flex;flex-direction:column;gap:6px;background:#FAFBFC">
               <button onClick="{{ pushSource }}" style="align-self:flex-start;background:#1677FF;color:#fff;border:1px solid #1677FF;border-radius:4px;padding:7px 14px;font:500 12px Roboto;cursor:pointer">{{ srcBtnLabel }}</button>
               <div style="font:400 11px/16px Roboto;color:#6A717D">Pushes every project file to {{ pagesRepo }} under source-files/&lt;date&gt;/&lt;serial&gt;. After the first push you can update the same folder or start a new one.</div>
-              <sc-if value="{{ hasStudioMsg }}" hint-placeholder-val="{{ false }}"><div style="font:400 12px/17px Roboto;color:{{ studioMsgColor }};word-break:break-word">{{ studioMsg }}</div></sc-if>
+              <sc-if value="{{ isAdminUser }}" hint-placeholder-val="{{ false }}"><button onClick="{{ pushFull }}" style="align-self:flex-start;background:#fff;color:#1677FF;border:1px solid #1677FF;border-radius:4px;padding:7px 14px;font:500 12px Roboto;cursor:pointer" style-hover="background:#E6F4FF">Push everything (full account)</button>
+              <div style="font:400 11px/16px Roboto;color:#6A717D">Pushes Screen Studio, every project and its assets, the project list and users to the root of {{ pagesRepo }} as raw files with their original names. Existing files are overwritten.</div><sc-if value="{{ hasFullUrl }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;border:1px solid #E8E9EA;border-radius:4px;padding:6px 8px;background:#F7F9FC"><a href="{{ fullUrl }}" target="_blank" rel="noopener" style="flex:1;min-width:0;font:400 11px/15px Menlo,Consolas,monospace;color:#1677FF;text-decoration:none;word-break:break-all">{{ fullUrl }}</a><button onClick="{{ copyFullUrl }}" style="flex:none;background:#fff;border:1px solid #D8D8D8;border-radius:4px;padding:3px 10px;font:500 12px Roboto;color:#3A424A;cursor:pointer">{{ fullCopyLabel }}</button></div></sc-if></sc-if>
+              <sc-if value="{{ hasStudioMsg }}" hint-placeholder-val="{{ false }}"><div style="font:400 12px/17px Roboto;color:{{ studioMsgColor }};word-break:break-word">{{ studioMsg }}</div></sc-if><sc-if value="{{ hasSrcUrl }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;border:1px solid #E8E9EA;border-radius:4px;padding:6px 8px;background:#F7F9FC"><a href="{{ srcUrl }}" target="_blank" rel="noopener" style="flex:1;min-width:0;font:400 11px/15px Menlo,Consolas,monospace;color:#1677FF;text-decoration:none;word-break:break-all">{{ srcUrl }}</a><button onClick="{{ copySrcUrl }}" style="flex:none;background:#fff;border:1px solid #D8D8D8;border-radius:4px;padding:3px 10px;font:500 12px Roboto;color:#3A424A;cursor:pointer">{{ srcCopyLabel }}</button></div></sc-if>
             </div></sc-if></div></sc-if>
           </div>
         </sc-if>
@@ -749,6 +752,12 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
             <sc-if value="{{ hasStudioMsg }}" hint-placeholder-val="{{ false }}">
               <div style="font:400 12px/17px Roboto;color:{{ studioMsgColor }};word-break:break-word;margin-top:-4px">{{ studioMsg }}</div>
             </sc-if>
+            <sc-if value="{{ hasSrcUrl }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;border:1px solid #E8E9EA;border-radius:4px;padding:6px 8px;background:#F7F9FC"><a href="{{ srcUrl }}" target="_blank" rel="noopener" style="flex:1;min-width:0;font:400 11px/15px Menlo,Consolas,monospace;color:#1677FF;text-decoration:none;word-break:break-all">{{ srcUrl }}</a><button onClick="{{ copySrcUrl }}" style="flex:none;background:#fff;border:1px solid #D8D8D8;border-radius:4px;padding:3px 10px;font:500 12px Roboto;color:#3A424A;cursor:pointer">{{ srcCopyLabel }}</button></div></sc-if>
+            <sc-if value="{{ isAdminUser }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid #EEF0F3;padding-top:12px">
+              <button onClick="{{ pushFull }}" style="background:#fff;color:#1677FF;border:1px solid #1677FF;border-radius:4px;padding:9px 10px;font:500 13px Roboto;cursor:pointer;white-space:nowrap" style-hover="background:#E6F4FF">Push everything (raw files)</button>
+              <div style="font:400 11px/16px Roboto;color:#6A717D">Separate from the button above. Pushes Screen Studio, all projects, assets, project list and users to the root of {{ pagesRepo }} with original file names.</div>
+              <sc-if value="{{ hasFullUrl }}" hint-placeholder-val="{{ false }}"><div style="display:flex;align-items:center;gap:8px;border:1px solid #E8E9EA;border-radius:4px;padding:6px 8px;background:#F7F9FC"><a href="{{ fullUrl }}" target="_blank" rel="noopener" style="flex:1;min-width:0;font:400 11px/15px Menlo,Consolas,monospace;color:#1677FF;text-decoration:none;word-break:break-all">{{ fullUrl }}</a><button onClick="{{ copyFullUrl }}" style="flex:none;background:#fff;border:1px solid #D8D8D8;border-radius:4px;padding:3px 10px;font:500 12px Roboto;color:#3A424A;cursor:pointer">{{ fullCopyLabel }}</button></div></sc-if>
+            </div></sc-if>
             <div style="height:1px;background:#EEF0F3"></div>
             <div style="display:flex;flex-direction:column;gap:10px">
               <div style="display:flex;flex-direction:column;gap:2px">
@@ -871,6 +880,7 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
               <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid #EEF0F3">
                 <span style="font:500 13px Roboto;color:#1C2D42;flex:1">{{ u.name }}</span>
                 <span style="font:400 12px Roboto;color:#6A717D">{{ u.role }}</span>
+                <button onClick="{{ u.resetPw }}" style="background:#fff;border:1px solid #D8D8D8;color:#1677FF;border-radius:4px;padding:2px 10px;font:400 12px Roboto;cursor:pointer;visibility:{{ u.pwVis }}">Set password</button>
                 <button onClick="{{ u.remove }}" style="background:#fff;border:1px solid #FFA39E;color:#CF1322;border-radius:4px;padding:2px 10px;font:400 12px Roboto;cursor:pointer;visibility:{{ u.rmVis }}">Remove</button>
               </div>
             </sc-for>
@@ -883,7 +893,7 @@ textarea[data-dark]::placeholder{color:rgba(255,255,255,.45)}
               <button onClick="{{ addUser }}" style="margin-left:auto;background:#1677FF;color:#fff;border:1px solid #1677FF;border-radius:4px;padding:7px 16px;font:500 13px Roboto;cursor:pointer">{{ usersBtn }}</button>
             </div>
             <div style="font:400 12px/17px Roboto;color:{{ usersMsgColor }}">{{ usersMsg }}</div>
-            <div style="font:400 11px/16px Roboto;color:#6A717D">Saving needs a GitHub token in Settings → Git → Share links. Passwords are salted and hashed. One shared list (studio-users.json) holds every user. Saving an existing email resets its password.</div>
+            <div style="font:400 11px/16px Roboto;color:#6A717D">Saving needs a GitHub token in Settings → Git → Share links. Passwords are salted and hashed. One shared list (studio-users.json) holds every user. Each user also has a Set password button that generates a new one.</div>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;border-top:1px solid #EEF0F3;padding-top:16px">
             <div style="font:500 13px Roboto;color:#1C2D42">Add many users at once</div>
@@ -1217,9 +1227,12 @@ class Component extends DCLogic {
     if (!token) return this.setState({ usersMsg: "Add a GitHub token in Settings to save users.", usersErr: true });
     this.setState({ usersBusy: true, usersMsg: "Saving to GitHub…", usersErr: false });
     try {
-      const f = await this.gh("/repos/" + repo + "/contents/" + SS_USERS_FILE + "?ref=" + encodeURIComponent(branch), { allow404: true, token });
       const body = JSON.stringify({ users }, null, 2) + "\n";
-      await this.gh("/repos/" + repo + "/contents/" + SS_USERS_FILE, { method: "PUT", token, body: JSON.stringify(Object.assign({ message: "Update Screen Studio users", content: this.b64(body), branch }, f ? { sha: f.sha } : {})) });
+      for (let i = 0; ; i++) {
+        const f = await this.gh("/repos/" + repo + "/contents/" + SS_USERS_FILE + "?ref=" + encodeURIComponent(branch) + "&t=" + Date.now(), { allow404: true, token });
+        try { await this.gh("/repos/" + repo + "/contents/" + SS_USERS_FILE, { method: "PUT", token, body: JSON.stringify(Object.assign({ message: "Update Screen Studio users", content: this.b64(body), branch }, f ? { sha: f.sha } : {})) }); break; }
+        catch (e) { if (i >= 2 || !/does not match|409|422/.test(String(e.message || e))) throw e; await new Promise(r => setTimeout(r, 700)); }
+      }
       this.setState({ users, usersBusy: false, usersMsg: okMsg, usersErr: false, newUName: "", newUPass: "" });
     } catch (e) { this.setState({ usersBusy: false, usersMsg: "Save failed: " + (e.message || e), usersErr: true }); }
   }
@@ -1241,7 +1254,7 @@ class Component extends DCLogic {
     if (!fresh.length) return this.setState({ usersMsg: "All " + clean.length + " people already have accounts.", usersErr: false });
     this.setState({ usersBusy: true, usersMsg: "Creating " + fresh.length + " accounts…", usersErr: false });
     const rows = [], recs = [];
-    for (const x of fresh) { const pw = this.tempPw(); recs.push(await this.mkUser(x.email, "user", pw, x.name, true)); rows.push({ email: x.email, pass: pw, name: x.name }); }
+    for (const x of fresh) { const pw = this.tempPw(); recs.push(await this.mkUser(x.email, "user", pw, x.name)); rows.push({ email: x.email, pass: pw, name: x.name }); }
     this.setState({ usersBusy: false });
     await this.saveUsers([...s.users, ...recs], "Added " + fresh.length + " user" + (fresh.length === 1 ? "" : "s") + ".");
     if (!this.state.usersErr) this.setState({ bulkResult: rows, bulkSkipped: [clean.length - fresh.length ? (clean.length - fresh.length) + " already had an account" : "", (list || []).length > clean.length + 0 && (list || []).length - clean.length > 0 ? ((list || []).length - clean.length) + " rows skipped (blank, invalid or repeated)" : ""].filter(Boolean).join(". ") });
@@ -1288,10 +1301,17 @@ class Component extends DCLogic {
     if (!fresh.length) return this.setState({ usersMsg: bad.length ? "No valid new emails. Check: " + bad.slice(0, 3).join(", ") : "Everyone listed already has an account.", usersErr: true });
     this.setState({ usersBusy: true, usersMsg: "Creating " + fresh.length + " user" + (fresh.length === 1 ? "" : "s") + "…", usersErr: false });
     const rows = [], recs = [];
-    for (const e of fresh) { const pw = this.tempPw(); recs.push(await this.mkUser(e, s.bulkRole, pw, "", true)); rows.push({ email: e, pass: pw }); }
+    for (const e of fresh) { const pw = this.tempPw(); recs.push(await this.mkUser(e, s.bulkRole, pw, "")); rows.push({ email: e, pass: pw }); }
     this.setState({ usersBusy: false });
     await this.saveUsers([...s.users, ...recs], "Added " + fresh.length + " user" + (fresh.length === 1 ? "" : "s") + ".");
     if (!this.state.usersErr) this.setState({ bulkText: "", bulkResult: rows, bulkSkipped: [dup.length ? dup.length + " already had an account" : "", bad.length ? "Skipped invalid: " + bad.join(", ") : ""].filter(Boolean).join(". ") });
+  }
+  async resetUserPw(name) {
+    const s = this.state; if (s.usersBusy) return;
+    const k = s.users.findIndex(u => u.name === name); if (k < 0) return;
+    const pw = this.tempPw(), users = s.users.slice();
+    users[k] = await this.mkUser(name, users[k].role, pw, users[k].full);
+    await this.saveUsers(users, "New password for " + name + ": " + pw + " (share it with the user; it can't be viewed again)");
   }
   async addUser() {
     const s = this.state; if (s.usersBusy) return;
@@ -1300,8 +1320,8 @@ class Component extends DCLogic {
     if (s.newUPass && s.newUPass.length < 8) return this.setState({ usersMsg: "Password needs at least 8 characters, or leave it blank to generate one.", usersErr: true });
     const gen = !s.newUPass, pw0 = s.newUPass || this.tempPw();
     const salt = Array.from(crypto.getRandomValues(new Uint8Array(16))).map(b => b.toString(16).padStart(2, "0")).join("");
-    const rec = Object.assign({ name, role: s.newURole === "admin" ? "admin" : "user", salt, hash: await this.hashPw(pw0, salt) }, gen ? { mustChange: true } : {});
-    await this.saveUsers([...s.users.filter(u => u.name !== name), rec], "Saved " + name + (gen ? ". Password: " + pw0 : "."));
+    const rec = Object.assign({ name, role: s.newURole === "admin" ? "admin" : "user", salt, hash: await this.hashPw(pw0, salt) });
+    await this.saveUsers([...s.users.filter(u => u.name !== name), rec], "Saved " + name + ". Password: " + pw0 + " (share it with the user; it can't be viewed again)");
   }
   nextFileName() { const names = ["index.html", "index-v2.html"].concat(this.state.htmlFiles.map(f => f.name)); let k = 1; while (names.includes("index-" + k + ".html")) k++; return "index-" + k + ".html"; }
   me() { return this.state.auth ? this.state.auth.name : ""; }
@@ -1486,7 +1506,7 @@ class Component extends DCLogic {
   }
   async publishStudio(mode, opt) {
     opt = opt || {};
-    const src = mode === "source";
+    const full = mode === "full", src = mode === "source" || full, root = full ? "account-backup" : "source-files";
     const s = this.state; if (s.studioBusy) return;
     const fail = m => this.setState({ studioBusy: false, studioMsg: m, studioErr: true });
     const token = (s.pagesToken || SS_SHARE_TOKEN || "").trim(); if (!token) return fail("Add a sharing token in Settings → Git.");
@@ -1500,8 +1520,9 @@ class Component extends DCLogic {
       let me; try { me = await (await get("NEOS Screen Studio.dc.html")).text(); } catch (e) { me = await (await get(location.href.split("#")[0])).text(); }
       me = me.replace(/(const SS_SHARE_TOKEN = )"[^"]*"/, (m, a) => a + '""').replace(/(const SS_API_KEY = )"[^"]*"/, (m, a) => a + '""');
       files[page] = new Blob([me]);
+      if (full) { files["NEOS Screen Studio.dc.html"] = files[page]; files[SS_PROJ_FILE] = new Blob([JSON.stringify({ projects: s.htmlFiles }, null, 2) + "\n"]); if (s.users && s.users.length) files[SS_USERS_FILE] = new Blob([JSON.stringify({ users: s.users }, null, 2) + "\n"]); }
       const names = new Set(["support.js"]);
-      for (const sh of ["index-v2.html", "index.html"]) {
+      for (const sh of ["index-v2.html", "index.html"].concat(full ? s.htmlFiles.map(x => x.name) : [])) {
         let h; try { h = await (await get(sh)).text(); } catch (e) { continue; }
         files[sh] = new Blob([h]);
         [...h.matchAll(/(?:src|href)="(?!https?:|data:|#|\/\/)([^"]+)"/g)].forEach(m => names.add(m[1]));
@@ -1522,28 +1543,30 @@ class Component extends DCLogic {
       const pc = await gh("/git/commits/" + head);
       let have = {}; try { const rt = await gh("/git/trees/" + pc.tree.sha + "?recursive=1"); (rt.tree || []).forEach(x => { if (x.type === "blob") have[x.path] = x.sha; }); } catch (e) {}
       let srcLabel = "";
-      if (src) {
+      const pp = n => dir ? dir + "/" + n : n;
+      if (full) { dir = ""; }
+      else if (src) {
         const d = new Date(), date = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-        let max = 0; Object.keys(have).forEach(p => { const m = p.match(/^source-files\/(\d{4}-\d{2}-\d{2})\/(\d+)\//); if (m && m[1] === date) max = Math.max(max, +m[2]); });
-        if (opt.reuse && /^\d{4}-\d{2}-\d{2}\/\d+$/.test(opt.reuse)) { srcLabel = opt.reuse; dir = "source-files/" + srcLabel; }
-        else { srcLabel = date + "/" + String(max + 1).padStart(2, "0"); dir = "source-files/" + srcLabel; have = {}; }
+        let max = 0; Object.keys(have).forEach(p => { const m = p.startsWith(root + "/") && p.slice(root.length + 1).match(/^(\d{4}-\d{2}-\d{2})\/(\d+)\//); if (m && m[1] === date) max = Math.max(max, +m[2]); });
+        if (opt.reuse && /^\d{4}-\d{2}-\d{2}\/\d+$/.test(opt.reuse)) { srcLabel = opt.reuse; dir = root + "/" + srcLabel; }
+        else { srcLabel = date + "/" + String(max + 1).padStart(2, "0"); dir = root + "/" + srcLabel; have = {}; }
       }
       const gitSha = async b => { const u = new Uint8Array(await b.arrayBuffer()); const h = new TextEncoder().encode("blob " + u.length + "\0"); const all = new Uint8Array(h.length + u.length); all.set(h); all.set(u, h.length); return [...new Uint8Array(await crypto.subtle.digest("SHA-1", all))].map(x => x.toString(16).padStart(2, "0")).join(""); };
-      const todo = []; for (const n of list) { if (have[dir + "/" + n] !== await gitSha(files[n])) todo.push(n); }
-      if (!todo.length && src) { try { localStorage.setItem("neos-studio-last-src", srcLabel); } catch (e) {} this.setState({ studioBusy: false, srcLast: srcLabel, studioMsg: "source-files/" + srcLabel + " is already up to date.", studioErr: false }); return; }
+      const todo = []; for (const n of list) { if (have[pp(n)] !== await gitSha(files[n])) todo.push(n); }
+      if (!todo.length && src) { if (!full) try { localStorage.setItem("neos-studio-last-src", srcLabel); } catch (e) {} this.setState(Object.assign({ studioBusy: false, studioMsg: (full ? "Repo root" : root + "/" + srcLabel) + " is already up to date.", studioErr: false }, full ? { fullLast: "root" } : { srcLast: srcLabel })); return; }
       if (!todo.length) { this.setState({ studioBusy: false, studioUrl: this.studioPage(), studioMsg: "Already up to date. All " + list.length + " files match the link.", studioErr: false }); return; }
       const tree = []; let done = 0, failed = null;
       const up = async n => { let last; for (let a = 0; a < 4; a++) { try { return await gh("/git/blobs", { method: "POST", body: JSON.stringify({ content: await b64b(files[n]), encoding: "base64" }) }); } catch (e) { last = e; await new Promise(r => setTimeout(r, 800 * (a + 1))); } } throw new Error(n + ": " + (last && last.message || last)); };
       let qi = 0;
-      await Promise.all(Array.from({ length: 3 }, async () => { while (qi < todo.length && !failed) { const n = todo[qi++]; try { const b = await up(n); tree.push({ path: dir + "/" + n, mode: "100644", type: "blob", sha: b.sha }); done++; if (!failed) this.setState({ studioMsg: "Uploading " + done + " of " + todo.length + " changed file(s)…" }); } catch (e) { failed = e; } } }));
+      await Promise.all(Array.from({ length: 3 }, async () => { while (qi < todo.length && !failed) { const n = todo[qi++]; try { const b = await up(n); tree.push({ path: pp(n), mode: "100644", type: "blob", sha: b.sha }); done++; if (!failed) this.setState({ studioMsg: "Uploading " + done + " of " + todo.length + " changed file(s)…" }); } catch (e) { failed = e; } } }));
       if (failed) throw failed;
       const url = this.studioPage();
       try { localStorage.setItem("neos-studio-self-url", url); } catch (e) {}
       const nt = await gh("/git/trees", { method: "POST", body: JSON.stringify({ base_tree: pc.tree.sha, tree }) });
       if (nt.sha === pc.tree.sha) { this.setState({ studioBusy: false, studioUrl: url, studioMsg: "Already up to date.", studioErr: false }); return; }
-      const c = await gh("/git/commits", { method: "POST", body: JSON.stringify({ message: src ? "Source files " + srcLabel + " (" + list.length + " files)\n\nVia NEOS Screen Studio" : "Update Screen Studio (" + list.length + " files)\n\nVia NEOS Screen Studio", tree: nt.sha, parents: [head] }) });
+      const c = await gh("/git/commits", { method: "POST", body: JSON.stringify({ message: src ? (full ? "Full account backup " : "Source files ") + srcLabel + " (" + list.length + " files)\n\nVia NEOS Screen Studio" : "Update Screen Studio (" + list.length + " files)\n\nVia NEOS Screen Studio", tree: nt.sha, parents: [head] }) });
       await gh("/git/refs/heads/" + encB, { method: "PATCH", body: JSON.stringify({ sha: c.sha }) });
-      if (src) { try { localStorage.setItem("neos-studio-last-src", srcLabel); } catch (e) {} this.setState({ studioBusy: false, studioErr: false, srcLast: srcLabel, studioMsg: (opt.reuse ? "Updated " : "Pushed " + list.length + " files to ") + "source-files/" + srcLabel + " in " + repo + "." + (opt.reuse ? " " + todo.length + " changed file(s)." : "") }); return; }
+      if (src) { if (!full) try { localStorage.setItem("neos-studio-last-src", srcLabel); } catch (e) {} try { navigator.clipboard.writeText("https://github.com/" + repo + "/tree/" + branch + (full ? "" : "/" + root + "/" + srcLabel)); } catch (e) {} this.setState(Object.assign({ studioBusy: false, studioErr: false, studioMsg: (opt.reuse ? "Updated " : "Pushed " + list.length + " files to ") + (full ? "the root of " + repo + " (raw files, original names)" : root + "/" + srcLabel) + " in " + repo + "." + (opt.reuse ? " " + todo.length + " changed file(s)." : "") + " Link copied." }, full ? { fullLast: "root" } : { srcLast: srcLabel })); return; }
       try { await navigator.clipboard.writeText(url); } catch (e) {}
       this.setState({ studioBusy: false, studioUrl: url, studioErr: false, studioMsg: "Pushed " + todo.length + " changed file(s). Same link, live in about a minute. Link copied." });
     } catch (e) { fail("Couldn't publish: " + (e.message || e)); }
@@ -2173,8 +2196,10 @@ class Component extends DCLogic {
     }
     throw new Error("No connection to Claude. Open Settings and add an Anthropic API key.");
   }
+  isRO(n) { const a = this.state.auth; n = n === undefined ? this.state.buildName : n; return !!a && a.role !== "admin" && (n === "index.html" || n === "index-v2.html"); }
   async send(textArg, opt) {
     opt = opt || {};
+    if (this.isRO()) return this.setState({ msgs: [...this.state.msgs, { role: "assistant", text: "This file is read only. Use Make my copy to edit your own version.", err: true }], collapsed: false });
     const text = (textArg ?? this.state.draft).trim();
     const s = this.state;
     if (!text || s.loading || s.loadState !== "ready") return;
@@ -2459,7 +2484,7 @@ class Component extends DCLogic {
       login: () => this.login(), signOut: () => { this.setState({ acctOpen: false }); this.signOut(); }, acctOpen: !!s.acctOpen, toggleAcct: () => this.setState({ acctOpen: !s.acctOpen }), closeAcct: () => this.setState({ acctOpen: false }),
       openUsers: () => { this.setState(Object.assign({ modal: "settings", stgTab: "users" }, closeAll)); this.loadUsers(); },
       usersFileLabel: SS_USERS_FILE + " in " + s.pagesRepo, downloadUsers: () => this.dl(SS_USERS_FILE, JSON.stringify({ users: s.users }, null, 2) + "\n", "application/json"),
-      userRows: (s.users.some(u => u.name === "admin") ? [] : [{ name: "admin", role: "super admin · built-in", rmVis: "hidden", remove: () => {} }]).concat(s.users.map(u => ({ name: u.name, role: u.role, rmVis: u.name === (s.auth && s.auth.name) ? "hidden" : "visible", remove: () => this.saveUsers(s.users.filter(x => x.name !== u.name), "Removed " + u.name + ".") }))),
+      userRows: (s.users.some(u => u.name === "admin") ? [] : [{ name: "admin", role: "super admin · built-in", rmVis: "hidden", pwVis: "hidden", resetPw: () => {}, remove: () => {} }]).concat(s.users.map(u => ({ name: u.name, role: u.role, rmVis: u.name === (s.auth && s.auth.name) ? "hidden" : "visible", pwVis: "visible", resetPw: () => this.resetUserPw(u.name), remove: () => this.saveUsers(s.users.filter(x => x.name !== u.name), "Removed " + u.name + ".") }))),
       newUName: s.newUName, newUPass: s.newUPass, onNewUName: e => this.setState({ newUName: e.target.value }), onNewUPass: e => this.setState({ newUPass: e.target.value }), onNewURole: e => this.setState({ newURole: e.target.value }),
       addUser: () => this.addUser(), importEmployees: () => this.importEmployees(), onUserSheet: e => this.onUserSheet(e), addBulk: () => this.addBulk(), bulkText: s.bulkText, onBulkText: e => this.setState({ bulkText: e.target.value }), bulkRole: s.bulkRole, onBulkRole: e => this.setState({ bulkRole: e.target.value }),
       bulkCount: (() => { const n = this.parseEmails(s.bulkText).length; return n ? n + " email" + (n === 1 ? "" : "s") : ""; })(), bulkBtn: s.usersBusy ? "Working…" : "Add all",
@@ -2507,6 +2532,11 @@ class Component extends DCLogic {
       srcOpen: !!s.srcAsk, srcLastLabel: "source-files/" + (s.srcLast || ""), srcCancel: () => this.setState({ srcAsk: false }),
       srcSame: () => { this.setState({ srcAsk: false }); this.publishStudio("source", { reuse: s.srcLast }); }, srcNew: () => { this.setState({ srcAsk: false }); this.publishStudio("source"); }, srcBtnLabel: s.studioBusy ? "Working…" : "Push source files", notShareNew: s.shareView !== "new",
       studioBtnLabel: s.studioBusy ? "Publishing…" : "Push to link",
+      isAdminUser: !!(s.auth && s.auth.role === "admin"), pushFull: () => this.publishStudio("full"),
+      hasFullUrl: !!s.fullLast, fullUrl: "https://github.com/" + s.pagesRepo + "/tree/" + (s.pagesBranch || "main"), fullCopyLabel: s.fullCopied ? "Copied" : "Copy link",
+      copyFullUrl: () => { try { navigator.clipboard.writeText("https://github.com/" + s.pagesRepo + "/tree/" + (s.pagesBranch || "main")); } catch (e) {} this.setState({ fullCopied: true }); setTimeout(() => this.setState({ fullCopied: false }), 1500); },
+      hasSrcUrl: !!s.srcLast, srcUrl: "https://github.com/" + s.pagesRepo + "/tree/" + (s.pagesBranch || "main") + "/source-files/" + (s.srcLast || ""), srcCopyLabel: s.srcCopied ? "Copied" : "Copy link",
+      copySrcUrl: () => { try { navigator.clipboard.writeText("https://github.com/" + s.pagesRepo + "/tree/" + (s.pagesBranch || "main") + "/source-files/" + s.srcLast); } catch (e) {} this.setState({ srcCopied: true }); setTimeout(() => this.setState({ srcCopied: false }), 1500); },
       studioUrl: this.studioPage(), hasStudioUrl: !!s.studioUrl, hasStudioMsg: !!s.studioMsg, studioMsg: s.studioMsg || "", studioMsgColor: s.studioErr ? "#CF1322" : "#389E0D",
       shareBtnLabel: s.shareBusy ? "Publishing…" : "Publish and copy link",
       hasShareMsg: !!s.shareMsg, hasShareErr: !!s.shareMsg && s.shareErr, shareMsg: s.shareMsg, shareMsgColor: s.shareErr ? "#CF1322" : "#389E0D",
@@ -2707,7 +2737,8 @@ class Component extends DCLogic {
       dsToggleLabel: s.useDS ? "DS: on" + (pinned ? " (" + pinned + ")" : "") : "DS: off",
       dsToggleColor: s.useDS ? "#5CDBD3" : "rgba(255,255,255,.55)", dsToggleBorder: s.useDS ? "rgba(92,219,211,.5)" : "rgba(255,255,255,.2)",
       send: () => this.send(),
-      sendDisabled: s.loading || !s.draft.trim() || !ready, sendOpacity: s.loading || !s.draft.trim() || !ready ? .4 : 1,
+      readOnly: this.isRO(), canEdit: !this.isRO(), copyRO: () => this.duplicateProject(s.buildName),
+      sendDisabled: this.isRO() || s.loading || !s.draft.trim() || !ready, sendOpacity: this.isRO() || s.loading || !s.draft.trim() || !ready ? .4 : 1,
 
       picking: s.picking,
       showLoad: !ready && s.tab !== "builder", loadTitle: s.loadState === "loading" ? "Opening " + this.projTitle(s.loadingName || s.buildName) + "…" : "NEOS build not loaded", loadMsg: s.loadState === "loading" ? "Loading only this file. Its chat, versions and design assets are kept separate from your other files." : s.loadErr,

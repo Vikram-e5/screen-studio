@@ -38,6 +38,7 @@ function ialPreVal(fail) { return { ok:!fail, checks:[["Episode ID",true],["Pati
 function ialRows(tab) {
   const ier = window.IER_ROWS || [], ipt = window.IPT_ROWS || [];
   if (tab === "ereferral") return ier.map((r,i)=>{ const m = ipt.find(x=>x.name===r.name)||{}; const st = r.refDate+" 09:12 AM"; return { ref:"IER"+String(i+1).padStart(9,"0"), src:"ereferral", srcLabel:"E-referral", agency:r.agency||m.agency||"Agency 1", wf:ialWorkflowFor("ereferral",r), stage:ialStageFor("ereferral",r), name:r.name, branch:r.branch, refId:r.refId, atGroup:r.atGroup, atReason:r.atReason, episodeId:m.episodeId||r.episodeId||("EP"+String(70412+i*13)), patientId:m.patientId||r.patientId||String(4002210+i*17), sparcId:m.sparcId||("SPC"+String(208310+i*23)), pre:ialPreVal(r.resp==="ineligible"||r.resp==="exception"), queued:ialMinus(st, 4+(i%3)*3), st, et:r.at==="hourglass"?"—":r.refDate+" 09:41 AM", at:r.at }; }).map(x=>{ const end = x.et!=="—" ? x.et : x.st.slice(0,8)+" 09:45 AM"; return { ...x, retryElapsed: ialElapsed(x.st, end), elapsed: ialElapsed(x.queued, end) }; });
+  if (tab === "preverif") return (window.IPE_ROWS||[]).map((r,i)=>{ const st=(r.pdd||"04/20/25")+" 08:30 AM", warn=r.at==="warning"; const x={ ref:window.ipeE5Id?window.ipeE5Id(r):"E5PV"+String(i+1).padStart(6,"0"), src:"preverif", srcLabel:"Eligibility Pre-Verification", agency:r.agency, wf:"Intake - Eligibility Pre-Verification", stage:warn?"Stage 3 - Verification of eligibility":"Stage 4 - Completion of Process", name:r.name, branch:r.branch, atGroup:r.atGroup, atReason:r.atReason, episodeId:"EP"+String(70500+i*11), patientId:String(4003100+i*19), sparcId:"SPC"+String(209100+i*17), pre:ialPreVal(false), queued:ialMinus(st,4+(i%3)*3), st, et:r.pdd+(warn?" 08:38 AM":" 08:44 AM"), at:r.at }; return { ...x, retryElapsed:ialElapsed(x.st,x.et), elapsed:ialElapsed(x.queued,x.et) }; });
   return ipt.map((r,i)=>{ const st="04/16/25 08:30 AM"; return { ref:"IPT"+String(i+1).padStart(9,"0"), src:"patientintake", srcLabel:"Patient Intake", agency:r.agency, wf:ialWorkflowFor("patientintake",r), stage:ialStageFor("patientintake",r), name:r.name, branch:r.branch, atGroup:r.atGroup, atReason:r.atReason, episodeId:r.episodeId, patientId:r.patientId, sparcId:r.sparcId, pre:ialPreVal(r.preVal==="No"), queued:ialMinus(st, 5+(i%4)*4), st, et:r.at==="hourglass"?"—":"04/16/25 08:58 AM", at:r.at }; }).map(x=>{ const end = x.et!=="—" ? x.et : "04/16/25 09:45 AM"; return { ...x, retryElapsed: ialElapsed(x.st, end), elapsed: ialElapsed(x.queued, end) }; });
 }
 const IAL_ROWS = ialRows("patientintake");
@@ -94,8 +95,9 @@ function IALATCell({ r }) {
   return H ? <H row={r} label={label} icon={icon} /> : icon;
 }
 
-const IAL_TABS = [["ereferral","E-referral"],["patientintake","Patient Intake"]];
+const IAL_TABS_ALL = [["ereferral","E-referral"],["patientintake","Patient Intake"],["preverif","Eligibility Pre-Verification"]];
 function IntakeAutomationLogView({ onRefClick }) {
+  const IAL_TABS = IAL_TABS_ALL.filter(t=>t[0]!=="preverif" || window.__demoVersion==="hchb");
   const [tab, setTabRaw] = useIAL("ereferral");
   const [cardFilter, setCardFilter] = useIAL(null);
   const ALL = ialRows(tab).map(r=>({ ...r, preLabel:r.pre.ok?"Yes":"No" }));
@@ -104,7 +106,7 @@ function IntakeAutomationLogView({ onRefClick }) {
   const [sortDir, setSortDir] = useIAL("asc");
   const [fieldFilters, setFieldFilters] = useIAL([]);
   const [detail, setDetail] = useIAL(null);
-  const openRef = r => { if (tab==="ereferral") { const ir=(window.IER_ROWS||[]).find(x=>x.refId===r.refId); if (ir && window.__openReferralLog) { window.__openReferralLog(ir); return; } } if (tab==="patientintake") { const p=(window.IPT_ROWS||[]).find(x=>x.name===r.name); if (p) { setDetail(p); return; } } onRefClick && onRefClick(r); };
+  const openRef = r => { if (tab==="ereferral") { const ir=(window.IER_ROWS||[]).find(x=>x.refId===r.refId); if (ir && window.__openReferralLog) { window.__openReferralLog(ir); return; } } if (tab==="preverif") { const p=(window.IPE_ROWS||[]).find(x=>x.name===r.name); if (p) { setDetail({ __pv:p }); return; } } if (tab==="patientintake") { const p=(window.IPT_ROWS||[]).find(x=>x.name===r.name); if (p) { setDetail(p); return; } } onRefClick && onRefClick(r); };
   const setTab = (k) => { setTabRaw(k); setCardFilter(null); setSearchQ(""); setFieldFilters([]); };
   const handleSort = k => { if(sortKey===k) setSortDir(d=>d==="asc"?"desc":"asc"); else{ setSortKey(k); setSortDir("asc"); } };
   const activeCard = cardFilter ? IAL_SUMMARY_CARDS.find(c=>c.id===cardFilter) : null;
@@ -120,12 +122,12 @@ function IntakeAutomationLogView({ onRefClick }) {
 
   return (
     <div style={{background:"#fff",minHeight:"100%"}}>
-      {ARVFilterBarChips && <ARVFilterBarChips dateLabel={tab==="ereferral" ? "Transaction Initiated Date : 04/01/25 – 04/30/25" : "Patient Intake Init. Date : 04/01/25 – 04/30/25"} hideSearch={false} searchValue={searchQ} onSearch={setSearchQ} filterFields={tab==="ereferral"?IAL_EREF_FILTER_FIELDS:IAL_FILTER_FIELDS} filterRows={ALL} fieldFilters={fieldFilters} onFieldFilters={setFieldFilters} onClearFilters={fieldFilters.length?()=>setFieldFilters([]):null} />}
+      {ARVFilterBarChips && <ARVFilterBarChips dateLabel={tab==="ereferral" ? "Transaction Initiated Date : 04/01/25 – 04/30/25" : tab==="preverif" ? "Pre-Elig Check Date : 04/01/25 – 04/30/25" : "Patient Intake Init. Date : 04/01/25 – 04/30/25"} hideSearch={false} searchValue={searchQ} onSearch={setSearchQ} filterFields={tab==="ereferral"?IAL_EREF_FILTER_FIELDS:IAL_FILTER_FIELDS} filterRows={ALL} fieldFilters={fieldFilters} onFieldFilters={setFieldFilters} onClearFilters={fieldFilters.length?()=>setFieldFilters([]):null} />}
       <div style={{padding:"20px 32px 0"}}>
         <div style={{display:"flex",alignItems:"flex-start",justifyContent:"space-between",gap:24,flexWrap:"wrap",marginBottom:12}}>
           <div>
             <div style={{font:"600 18px/24px Roboto",color:"#0f172a"}}>Automation Log</div>
-            <div style={{font:"400 13px/18px Roboto",color:"#3A424A",marginTop:8}}>Transaction Status of {tab==="ereferral"?"E-referral":"Patient Intake"} Workflows</div>
+            <div style={{font:"400 13px/18px Roboto",color:"#3A424A",marginTop:8}}>Transaction Status of {tab==="ereferral"?"E-referral":tab==="preverif"?"Eligibility Pre-Verification":"Patient Intake"} Workflows</div>
           </div>
           <div style={{display:"flex",gap:28,flexShrink:0,flexWrap:"wrap",justifyContent:"flex-end"}}>
             {IAL_SUMMARY_CARDS.map(c=>{
@@ -152,7 +154,7 @@ function IntakeAutomationLogView({ onRefClick }) {
           ); })}
         </div>
         <div style={{background:"#f8fafc",border:"1px solid #e2e8f0",borderRadius:6,padding:"8px 12px",font:"400 12px/16px Roboto",color:"#64748b",display:"inline-block",marginBottom:16}}>
-          Click E5 ID to view the related {tab==="ereferral"?"E-referral":"Patient Intake"} transaction
+          Click E5 ID to view the related {tab==="ereferral"?"E-referral":tab==="preverif"?"Eligibility Pre-Verification":"Patient Intake"} transaction
         </div>
         <div style={{overflow:"auto",maxHeight:"calc(100vh - 300px)"}}>
         <div style={{width:wide?"max-content":"auto",minWidth:"100%"}}>
@@ -190,7 +192,8 @@ function IntakeAutomationLogView({ onRefClick }) {
         <div>
           <div style={{padding:"12px 0",font:"400 12px/16px Roboto",color:"#94a3b8",textAlign:"center"}}>End of list — {rows.length} of {ALL.length} records shown</div>
         </div>
-        {detail && window.IntakePatientDetail && <window.IntakePatientDetail row={detail} initialLog={true} onClose={()=>setDetail(null)} />}
+        {detail && detail.__pv && window.IPEAutoLogDetail && <window.IPEAutoLogDetail row={detail.__pv} onClose={()=>setDetail(null)} />}
+        {detail && !detail.__pv && window.IntakePatientDetail && <window.IntakePatientDetail row={detail} initialLog={true} onClose={()=>setDetail(null)} />}
       </div>
     </div>
   );

@@ -12,6 +12,8 @@ function TopNav({ section, onSection, onLogo }) {
   // Demo version — WellSky (full prototype) vs HCHB (hides pending-submission flows).
   const [demoVer, setDemoVer] = useP(()=>{ try { return localStorage.getItem("__demoVersion") || "wellsky"; } catch(e){ return "wellsky"; } });
   const [verMenu, setVerMenu] = useP(false);
+  const [demoOpen, setDemoOpen] = useP(false);
+  const [colSet, setColSet] = useP(false);
   React.useEffect(()=>{ window.__demoVersion = demoVer; try { localStorage.setItem("__demoVersion", demoVer); } catch(e){}
     document.dispatchEvent(new CustomEvent("demoVersionChange",{detail:demoVer})); }, [demoVer]);
   // HCHB labels every "Ref ID" as "E5 ID"; WellSky keeps "Ref ID".
@@ -53,7 +55,7 @@ function TopNav({ section, onSection, onLogo }) {
     { key: "remits",        label: "Remits"        },
     { key: "docext",        label: "Doc Extraction" },
   ];
-  const auditActive = section==="audit_f2f" || section==="audit_prebill";
+  const auditActive = section==="audit_f2f" || section==="audit_prebill" || section==="audit_vpoc";
   return (
     <div style={{height:72,background:"linear-gradient(to right, rgb(56,71,90) 0%, rgb(28,45,66) 100%)",display:"flex",alignItems:"center",padding:"0 32px",color:"#fff",gap:28,position:"relative"}}>
       <div style={{position:"absolute",bottom:0,left:32,right:32,height:1,background:"#4B586A"}}></div>
@@ -72,7 +74,7 @@ function TopNav({ section, onSection, onLogo }) {
           {auditOpen && (
             <div style={{position:"absolute",top:"100%",left:0,paddingTop:16,minWidth:190,zIndex:50}}>
               <div style={{background:"#fff",borderRadius:6,boxShadow:"0 8px 24px rgba(6,17,33,.3)",overflow:"hidden"}}>
-                {[["F2F Audit","audit_f2f"],["Pre-Bill Audit","audit_prebill"]].map(([label,key])=>(
+                {[["F2F Audit","audit_f2f"],["Pre-Bill Audit","audit_prebill"],...(demoVer==="hchb" ? [["Verbal POC Audit","audit_vpoc"]] : [])].map(([label,key])=>(
                   <div key={key} onClick={()=>{ if (auditCloseTimer.current) clearTimeout(auditCloseTimer.current); onSection(key); setAuditOpen(false); }} style={{padding:"10px 16px",font:"400 13px/18px Roboto",color:section===key?"#1677FF":"#3A424A",cursor:"pointer",background:section===key?"#F0F5FF":"transparent"}}>{label}</div>
                 ))}
               </div>
@@ -84,6 +86,7 @@ function TopNav({ section, onSection, onLogo }) {
         <img src={(window.__resources&&window.__resources.navReports)||"icons/nav-reports.svg"} alt="Reports" title="Reports" onClick={()=>window.__openReports && window.__openReports()} style={{height:25,width:81,cursor:"pointer",display:"block"}} />
         {window.ReportsDrawer && <window.ReportsDrawer section={section} />}
         <img src={(window.__resources&&window.__resources.navUserGuide)||"icons/nav-user-guide.svg"} alt="User Guide" title="User Guide" onClick={()=>window.open("NEOS%20User%20Guide.dc.html","_blank")} style={{height:28,width:28,cursor:"pointer",display:"block"}} />
+        {colSet && window.RCDColumnSettings && <window.RCDColumnSettings initMenu={(window.__colScreen||{}).menu} initSub={(window.__colScreen||{}).sub} layout={window.__rcdColLayout||window.RCD_DEFAULT_LAYOUT} reviewLayout={window.__rcdReviewLayout||window.__rcdColLayout||window.RCD_DEFAULT_LAYOUT} initialTab="std" onClose={()=>setColSet(false)} onApply={(l)=>{ window.__rcdColLayout=l.std; window.__rcdReviewLayout=l.rev; document.dispatchEvent(new CustomEvent("rcdLayoutChange")); setColSet(false); }} />}
         {window.ScreenBuilderDrawer && <window.ScreenBuilderDrawer open={builder} onClose={()=>setBuilder(false)} />}
         <div style={{position:"relative"}}>
           <div onClick={()=>setUserMenuOpen(v=>!v)} style={{width:28,height:28,borderRadius:"50%",background:"#C6A78F",display:"flex",alignItems:"center",justifyContent:"center",font:"500 12px Roboto",cursor:"pointer"}}>JM</div>
@@ -92,6 +95,16 @@ function TopNav({ section, onSection, onLogo }) {
               <div onClick={()=>setUserMenuOpen(false)} style={{position:"fixed",inset:0,zIndex:59}} />
               <div style={{position:"absolute",top:"100%",right:0,paddingTop:12,minWidth:220,zIndex:60}}>
                 <div style={{background:"#fff",borderRadius:8,boxShadow:"0 8px 24px rgba(6,17,33,.3)",overflow:"visible",padding:"6px 0"}}>
+                  <div onClick={()=>{ setUserMenuOpen(false); setColSet(true); }} style={{display:"flex",alignItems:"center",gap:10,padding:"10px 16px",cursor:"pointer",font:"400 13px/18px Roboto",color:"#3A424A"}}>
+                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5" stroke="#64748b" strokeWidth="1.3"/><path d="M6 2.5v11M10.5 2.5v11" stroke="#64748b" strokeWidth="1.3"/></svg>
+                    <span>Manage Columns</span>
+                  </div>
+                  <div style={{height:1,background:"#eef2f6",margin:"4px 0"}}></div>
+                  <div onClick={()=>setDemoOpen(v=>!v)} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 16px",cursor:"pointer",font:"500 13px/18px Roboto",color:"#1f2937"}}>
+                    <span>Demo Settings</span>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" style={{transform:demoOpen?"rotate(180deg)":"none",transition:"transform .15s"}}><path d="M6 9.5l6 6 6-6" stroke="#64748b" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                  </div>
+                  {demoOpen && <div style={{borderTop:"1px solid #eef2f6",background:"#fafbfc"}}>
                   <div style={{padding:"10px 16px",font:"400 13px/18px Roboto",color:"#3A424A"}}>
                     <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,marginBottom:8}}>
                       <span>Demo Version</span>
@@ -125,13 +138,7 @@ function TopNav({ section, onSection, onLogo }) {
                     <span style={{fontSize:15}}>📖</span>
                     <span>Screen Builder</span>
                   </div>
-                  {Array.isArray(window.__ssReleaseNotes) && window.__ssReleaseNotes.length > 0 && (
-                    <div onClick={()=>{ setUserMenuOpen(false); window.__ssOpenReleaseNotes && window.__ssOpenReleaseNotes(); }} title="What's in this version" style={{display:"flex",alignItems:"center",gap:10,padding:"10px 16px",cursor:"pointer",font:"400 13px/18px Roboto",color:"#3A424A"}}>
-                      <span style={{width:18,height:18,borderRadius:"50%",border:"1px solid #8C939D",color:"#6A717D",display:"inline-flex",alignItems:"center",justifyContent:"center",font:"600 10px Roboto",flexShrink:0}}>i</span>
-                      <span style={{flex:1}}>Release notes</span>
-                      <span style={{background:"#E6F4FF",color:"#1677FF",borderRadius:4,padding:"0 6px",font:"500 11px/18px Roboto"}}>{"v" + window.__ssReleaseNotes[window.__ssReleaseNotes.length - 1].v}</span>
-                    </div>
-                  )}
+                  </div>}
                 </div>
               </div>
             </React.Fragment>
@@ -383,11 +390,11 @@ function IntakeSection({ sub, onSub }) {
   return (
     <div>
       <SectionBand title="Intake Center" subTabs={subTabs} activeSub={sub} onSub={onSub} showReview={sub!==2} review={review} onReview={()=>setReview(v=>!v)}
-        bulk={sub<=1 ? iBulk : undefined} bulkKind="review" bulkApi={iBulkApi} onBulk={()=>{ setIBulk(false); setIBulkApi(null); }} onBulkReview={sub<=1 ? (()=>setIBulk(true)) : undefined} />
+        bulk={(sub<=1||sub===3) ? iBulk : undefined} bulkKind="review" bulkApi={iBulkApi} onBulk={()=>{ setIBulk(false); setIBulkApi(null); }} onBulkReview={(sub<=1||sub===3) ? (()=>setIBulk(true)) : undefined} />
       {sub===0 && (EReferral ? <EReferral review={review} bulkMode={iBulk} onBulkApi={setIBulkApi} onExitBulk={()=>{ setIBulk(false); setIBulkApi(null); }} /> : loading("E-referral view"))}
       {sub===1 && (PatientIn ? <PatientIn review={review} bulkMode={iBulk} onBulkApi={setIBulkApi} onExitBulk={()=>{ setIBulk(false); setIBulkApi(null); }} /> : loading("Patient intake view"))}
       {sub===2 && (AutoLog ? <AutoLog onRefClick={()=>{}} /> : loading("log"))}
-      {sub===3 && (PreElig ? <PreElig review={review} /> : loading("pre-verification view"))}
+      {sub===3 && (PreElig ? <PreElig review={review} bulkMode={iBulk} onBulkApi={setIBulkApi} onExitBulk={()=>{ setIBulk(false); setIBulkApi(null); }} /> : loading("pre-verification view"))}
     </div>
   );
 }
@@ -398,7 +405,7 @@ function DocExtractionSection({ sub, onSub }) {
     { label: "Doc Extraction View", icon: "☰" },
     { label: "Automation Log",      icon: ""  },
   ];
-  const [review, setReview] = useP(false);
+  const [review, setReview] = useP(()=>window.__v2TakeReview?window.__v2TakeReview():false);
   const View = window.DocExtractionView, Log = window.DocExtractionAutomationLog;
   const loading = <div style={{padding:40,textAlign:"center",color:"#94a3b8"}}>Loading…</div>;
   return (
@@ -414,12 +421,10 @@ function CDMSection({ sub, onSub }) {
   const subTabs = [
     { label: "Scheduling Request View", icon: "☰" },
     { label: "Schedule Changes", icon: "▦" },
-    { label: "VPOC Evaluation",  icon: "▤" },
     { label: "Automation Log",   icon: ""  },
   ];
-  const [review, setReview] = useP(false);
+  const [review, setReview] = useP(()=>window.__v2TakeReview?window.__v2TakeReview():false);
   const SchedView = typeof window !== "undefined" && window.ScheduleChangesView;
-  const VPOCView = typeof window !== "undefined" && window.VPOCEvaluationView;
   const CDMReqView = typeof window !== "undefined" && window.CDMRequestView;
   const CDMAutoLog = typeof window !== "undefined" && window.CDMAutomationLogView;
   return (
@@ -429,9 +434,23 @@ function CDMSection({ sub, onSub }) {
         ? (CDMReqView ? <CDMReqView review={review} /> : <div style={{padding:40,textAlign:"center",color:"#94a3b8"}}>Loading Scheduling view…</div>)
         : sub===1
         ? (SchedView ? <SchedView review={review} /> : <div style={{padding:40,textAlign:"center",color:"#94a3b8"}}>Loading Schedule Changes…</div>)
-        : sub===2
-        ? (VPOCView ? <VPOCView review={review} onExitReview={()=>setReview(false)} /> : <div style={{padding:40,textAlign:"center",color:"#94a3b8"}}>Loading VPOC Evaluation…</div>)
         : (CDMAutoLog ? <CDMAutoLog /> : <div style={{padding:40,textAlign:"center",color:"#94a3b8"}}>Loading log…</div>)}
+    </div>
+  );
+}
+
+// ── VERBAL POC AUDIT SECTION ────────────────────────────────
+function VPOCAuditSection() {
+  const subTabs = [{ label: "Verbal POC Audit", icon: "▤" }, { label: "Automation Log", icon: "" }];
+  const [sub, setSub] = useP(0);
+  const [review, setReview] = useP(()=>window.__v2TakeReview?window.__v2TakeReview():false);
+  const VPOCView = typeof window !== "undefined" && window.VPOCEvaluationView;
+  const VPOCLog = typeof window !== "undefined" && window.VPOCAutomationLogView;
+  return (
+    <div>
+      <SectionBand title="Verbal POC Audit Center" subTabs={subTabs} activeSub={sub} onSub={setSub} showReview={sub===0} review={review} onReview={()=>setReview(v=>!v)} />
+      {sub===1 ? (VPOCLog ? <VPOCLog /> : <div style={{padding:40,textAlign:"center",color:"#94a3b8"}}>Loading log…</div>)
+        : (VPOCView ? <VPOCView review={review} onExitReview={()=>setReview(false)} /> : <div style={{padding:40,textAlign:"center",color:"#94a3b8"}}>Loading Verbal POC Audit…</div>)}
     </div>
   );
 }
@@ -443,7 +462,7 @@ function RemitsSection({ sub, onSub }) {
     { label: "Cash Posting",      icon: "▦" },
     { label: "Automation Log",    icon: ""  },
   ];
-  const [review, setReview] = useP(false);
+  const [review, setReview] = useP(()=>window.__v2TakeReview?window.__v2TakeReview():false);
   const Denial = typeof window !== "undefined" && window.RemitsDenialView;
   const Cash = typeof window !== "undefined" && window.RemitsCashPostingView;
   const AutoLog = typeof window !== "undefined" && window.RemitsAutomationLogView;
@@ -965,12 +984,49 @@ function TrashIcon() {
 }
 
 // === Multi-value picker (alphabetical, grouped, searchable) =====
-function FilterValueSelect({ options, selected, onToggle, placeholder, single }) {
+function FuRangeCalendar({ rect, selectedLabel, onPick, onEnter, onLeave }) {
+  const sel = (selectedLabel||"").replace(/^Custom: /,"").split(" – ");
+  const seed = (window.fuParse && window.fuParse(sel[0])) || new Date();
+  const [base, setBase] = useP(new Date(seed.getFullYear(), seed.getMonth(), 1));
+  const [a, setA] = useP((window.fuParse && window.fuParse(sel[0])) || null);
+  const [b, setB] = useP((window.fuParse && window.fuParse(sel[1])) || null);
+  const y = base.getFullYear(), m = base.getMonth();
+  const first = new Date(y,m,1).getDay(), days = new Date(y,m+1,0).getDate();
+  const cells = []; for (let i=0;i<first;i++) cells.push(null); for (let d=1;d<=days;d++) cells.push(d); while (cells.length%7) cells.push(null);
+  const click = (d) => {
+    if (!a || (a && b)) { setA(d); setB(null); }
+    else { const lo = d<a?d:a, hi = d<a?a:d; setA(lo); setB(hi); onPick({ from: fmtMDY(lo), to: fmtMDY(hi) }); }
+  };
+  const nav = {border:"none",background:"transparent",cursor:"pointer",color:"#475569",font:"500 14px/1 Roboto",width:24,height:24,borderRadius:4};
+  const W = 252, left = Math.min(rect.right + 8, window.innerWidth - W - 8), top = Math.max(8, Math.min(rect.top - 40, window.innerHeight - 330));
+  return ReactDOM.createPortal(
+    <div data-fv-float="1" onMouseEnter={onEnter} onMouseLeave={onLeave} style={{position:"fixed",left,top,width:W,background:"#fff",border:"1px solid #e2e8f0",borderRadius:10,boxShadow:"0 16px 40px rgba(15,23,42,0.22)",zIndex:2000,padding:12,boxSizing:"border-box"}}>
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:8}}>
+        <button type="button" style={nav} onClick={()=>setBase(new Date(y,m-1,1))} aria-label="Previous month">‹</button>
+        <span style={{font:"500 13px/16px Roboto",color:"#0f172a"}}>{MON3[m]} {y}</span>
+        <button type="button" style={nav} onClick={()=>setBase(new Date(y,m+1,1))} aria-label="Next month">›</button>
+      </div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(7,1fr)"}}>
+        {["Su","Mo","Tu","We","Th","Fr","Sa"].map((d,i)=><span key={i} style={{textAlign:"center",font:"400 11px/14px Roboto",color:"#94a3b8",paddingBottom:4}}>{d}</span>)}
+        {cells.map((d,i)=>{
+          if (d==null) return <span key={i} style={{height:30}} />;
+          const dt = new Date(y,m,d), s = sameYMD(dt,a), e = sameYMD(dt,b), edge = s||e, between = a && b && dt>a && dt<b;
+          return <button key={i} type="button" onClick={()=>click(dt)} style={{height:30,border:"none",cursor:"pointer",font:`${edge?600:400} 12px/16px Roboto`,color:edge?"#fff":"#0f172a",background:edge?"#2563eb":between?"#E8F1FE":"transparent",borderRadius:s&&e?6:s?"6px 0 0 6px":e?"0 6px 6px 0":between?0:6,padding:0}}>{d}</button>;
+        })}
+      </div>
+      <div style={{marginTop:8,font:"400 11px/14px Roboto",color:"#64748b"}}>{a ? fmtMDY(a) : "Start"} → {b ? fmtMDY(b) : (a ? "pick end date" : "End")}</div>
+    </div>, document.body);
+}
+function FilterValueSelect({ options, selected, onToggle, placeholder, single, custom, onCustom }) {
   const [open, setOpen] = useP(false);
   const [q, setQ] = useP("");
   const ref = React.useRef(null);
-  React.useEffect(()=>{ if(!open) return; const h=(e)=>{ if(ref.current && !ref.current.contains(e.target)) setOpen(false); }; document.addEventListener("mousedown",h); return ()=>document.removeEventListener("mousedown",h); },[open]);
-  const filtered = options.filter(o=>String(o).toLowerCase().includes(q.toLowerCase()));
+  const [calRect, setCalRect] = useP(null); const calT = React.useRef(null);
+  const calOpen = (el)=>{ clearTimeout(calT.current); setCalRect(el.getBoundingClientRect()); };
+  const calClose = ()=>{ clearTimeout(calT.current); calT.current=setTimeout(()=>setCalRect(null),180); };
+  const customSel = (selected||[]).find(v=>String(v).startsWith("Custom: "));
+  React.useEffect(()=>{ if(!open) return; const h=(e)=>{ if(e.target.closest && e.target.closest("[data-fv-float]")) return; if(ref.current && !ref.current.contains(e.target)) setOpen(false); }; document.addEventListener("mousedown",h); return ()=>document.removeEventListener("mousedown",h); },[open]);
+  const filtered = options.filter(o=>!String(o).startsWith("Custom: ") && String(o).toLowerCase().includes(q.toLowerCase()));
   const groups = {};
   filtered.forEach(o=>{ const L=(String(o)[0]||"#").toUpperCase(); (groups[L]=groups[L]||[]).push(o); });
   const letters = Object.keys(groups).sort();
@@ -990,7 +1046,7 @@ function FilterValueSelect({ options, selected, onToggle, placeholder, single })
           <div style={{padding:8,position:"sticky",top:0,background:"#fff",borderBottom:"1px solid #f1f5f9"}}>
             <input value={q} onChange={e=>setQ(e.target.value)} placeholder="Search" style={{width:"100%",border:"1px solid #e2e8f0",borderRadius:6,padding:"5px 8px",font:"400 12px/16px Roboto",outline:"none",boxSizing:"border-box"}} />
           </div>
-          {letters.length===0 && <div style={{padding:"10px 12px",color:"#94a3b8",font:"400 12px Roboto"}}>No matches</div>}
+          {letters.length===0 && !custom && <div style={{padding:"10px 12px",color:"#94a3b8",font:"400 12px Roboto"}}>No matches</div>}
           {letters.map(L=>(
             <div key={L}>
               <div style={{padding:"4px 12px",font:"600 11px/14px Roboto",color:"#94a3b8"}}>{L}</div>
@@ -1002,8 +1058,15 @@ function FilterValueSelect({ options, selected, onToggle, placeholder, single })
               ))}
             </div>
           ))}
+          {custom && (
+            <div onMouseEnter={(e)=>calOpen(e.currentTarget)} onMouseLeave={calClose} onClick={(e)=>calOpen(e.currentTarget)} style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:8,padding:"7px 12px",cursor:"pointer",font:"400 12px/16px Roboto",color:"#0f172a",borderTop:"1px solid #f1f5f9",background:calRect?"#f1f5f9":"#fff"}}>
+              <span style={{display:"flex",alignItems:"center",gap:8}}><input type="checkbox" readOnly checked={!!customSel} style={{margin:0,pointerEvents:"none"}} />Custom{customSel ? <span style={{color:"#64748b"}}> · {customSel.replace("Custom: ","")}</span> : null}</span>
+              <span style={{color:"#94a3b8"}}>›</span>
+            </div>
+          )}
         </div>
       )}
+      {open && custom && calRect && <FuRangeCalendar rect={calRect} selectedLabel={customSel} onEnter={()=>clearTimeout(calT.current)} onLeave={calClose} onPick={(r)=>{ onCustom && onCustom("Custom: "+r.from+" – "+r.to); setCalRect(null); }} />}
     </div>
   );
 }
@@ -1012,7 +1075,7 @@ function FilterValueSelect({ options, selected, onToggle, placeholder, single })
 function FilterPopover({ fields, rows, initial, onApply, onClose }) {
   const [draft, setDraft] = useP(() => (initial && initial.length) ? initial.map(f=>({field:f.field, values:[...f.values]})) : [{field:"",values:[]}]);
   const ref = React.useRef(null);
-  React.useEffect(()=>{ const h=(e)=>{ if(ref.current && !ref.current.contains(e.target)) onClose(); }; document.addEventListener("mousedown",h); return ()=>document.removeEventListener("mousedown",h); },[]);
+  React.useEffect(()=>{ const h=(e)=>{ if(e.target.closest && e.target.closest("[data-fv-float]")) return; if(ref.current && !ref.current.contains(e.target)) onClose(); }; document.addEventListener("mousedown",h); return ()=>document.removeEventListener("mousedown",h); },[]);
   const labelOf = (k)=> (fields.find(f=>f.key===k)||{}).label || k;
   const optionsFor = (k)=> k ? ((fields.find(f=>f.key===k)||{}).options || [...new Set(rows.map(r=>r[k]).filter(v=>v&&v!=="-"&&v!=="—"))].sort((a,b)=>String(a).localeCompare(String(b)))) : [];
   const setRow=(i,patch)=>setDraft(d=>d.map((r,j)=>j===i?{...r,...patch}:r));
@@ -1041,7 +1104,7 @@ function FilterPopover({ fields, rows, initial, onApply, onClose }) {
               {r.field && (fields.find(f=>f.key===r.field)||{}).radio
                 ? <FilterValueSelect single options={fields.find(f=>f.key===r.field).radio} selected={r.values} onToggle={(v)=>setRow(i,{values: r.values[0]===v ? [] : [v]})} placeholder={`Select ${labelOf(r.field)}`} />
                 : r.field
-                ? <FilterValueSelect options={optionsFor(r.field)} selected={r.values} onToggle={(v)=>toggleVal(i,v)} placeholder={`Input ${labelOf(r.field)} value`} />
+                ? <FilterValueSelect options={optionsFor(r.field)} selected={r.values} onToggle={(v)=>toggleVal(i,v)} custom={(fields.find(f=>f.key===r.field)||{}).custom==="date"} onCustom={(v)=>setRow(i,{values:[...r.values.filter(x=>!String(x).startsWith("Custom: ")),v]})} placeholder={`Input ${labelOf(r.field)} value`} />
                 : <div style={{height:34,border:"1px solid #e2e8f0",borderRadius:6,display:"flex",alignItems:"center",padding:"0 8px",font:"400 12px/16px Roboto",color:"#cbd5e1",background:"#f8fafc"}}>Select Value(s) to Filter</div>}
               <button type="button" onClick={()=>removeRow(i)} title="Remove" style={{border:"none",background:"transparent",cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",height:34}}><TrashIcon /></button>
             </div>
@@ -1060,7 +1123,7 @@ function FilterPopover({ fields, rows, initial, onApply, onClose }) {
 }
 
 // Expose the filter popover for other babel files (e.g. Eligibility Request View).
-if (typeof window !== "undefined") { window.InfoCircle = InfoCircle; window.FilterPopover = FilterPopover; window.ARVNeedsAttentionMenu = ARVNeedsAttentionMenu; window.NAReasonMenu = NAReasonMenu; window.DatePicker = DatePicker; window.dateInRange = dateInRange; window.defaultDateRange = defaultDateRange; }
+if (typeof window !== "undefined") { window.FuRangeCalendar = FuRangeCalendar; window.InfoCircle = InfoCircle; window.FilterPopover = FilterPopover; window.ARVNeedsAttentionMenu = ARVNeedsAttentionMenu; window.NAReasonMenu = NAReasonMenu; window.DatePicker = DatePicker; window.dateInRange = dateInRange; window.defaultDateRange = defaultDateRange; }
 
 // === Filter chip (shared look with Eligibility) ================
 function ARVFilterChip({ label, onRemove }) {
@@ -1833,9 +1896,59 @@ function ARVHeader({ sortKey, sortDir, onSort }) {
 }
 
 // ── Add Note + Follow-up Modal (shared, exported to window) ─
-function AddNoteModal({ row, onSave, onClose }) {
+const fuParse=(s)=>{ if(!s||s==="-"||s==="—") return null; let m; if((m=/^(\d{2})\/(\d{2})\/(\d{2,4})$/.exec(s))){ const y=+m[3]<100?2000+ +m[3]:+m[3]; return new Date(y,+m[1]-1,+m[2]); } if((m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s))) return new Date(+m[1],+m[2]-1,+m[3]); return null; };
+const fuISO=(s)=>{ const d=fuParse(s); if(!d) return ""; const z=(n)=>String(n).padStart(2,"0"); return d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate()); };
+const FU_PRESETS=[{id:"overdue",label:"Overdue"},{id:"today",label:"Due Today"},{id:"next7",label:"Next 7 Days"},{id:"set",label:"Has Follow-up Date"},{id:"none",label:"Not Set"}];
+const fuMatch=(s,f)=>{ if(!f) return true; const d=fuParse(s); if(f.preset==="none") return !d; if(!d) return false; const t=new Date(); t.setHours(0,0,0,0);
+  if(f.preset==="set") return true; if(f.preset==="overdue") return d<t; if(f.preset==="today") return +d===+t;
+  if(f.preset==="next7"){ const x=new Date(t); x.setDate(x.getDate()+7); return d>=t&&d<=x; }
+  const a=f.from?fuParse(f.from):null, b=f.to?fuParse(f.to):null; if(a&&d<a) return false; if(b&&d>b) return false; return true; };
+const fuLabel=(f)=>{ if(!f) return ""; const pr=FU_PRESETS.find(x=>x.id===f.preset); if(pr) return pr.label; const sh=(i)=>{ const d=fuParse(i); return d?(d.getMonth()+1)+"/"+d.getDate()+"/"+String(d.getFullYear()).slice(2):""; }; return f.from&&f.to?sh(f.from)+" – "+sh(f.to):f.from?"From "+sh(f.from):"Until "+sh(f.to); };
+function FollowUpCell({ value, onEdit }) {
+  const d = fuParse(value); const t=new Date(); t.setHours(0,0,0,0); const late = d && d<t;
+  return (
+    <div style={{display:"flex",alignItems:"center",gap:6,minWidth:0,width:"100%"}}>
+      <span style={{font:"400 12px/16px Roboto",color: d ? (late?"#b91c1c":"#0f172a") : "#cbd5e1",whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis"}} title={late?"Overdue":undefined}>{d ? value : "—"}</span>
+      <button type="button" title="Edit follow-up date" aria-label="Edit follow-up date" onClick={onEdit} style={{flexShrink:0,display:"inline-flex",alignItems:"center",justifyContent:"center",width:22,height:22,padding:0,border:"1px solid transparent",borderRadius:4,background:"transparent",color:"#2563eb",cursor:"pointer"}}>
+        <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M13.5 3.5l3 3L7 16H4v-3l9.5-9.5z"/></svg>
+      </button>
+    </div>
+  );
+}
+function FollowUpFilter({ value, onChange }) {
+  const [open, setOpen] = useP(false);
+  const [from, setFrom] = useP(""); const [to, setTo] = useP("");
+  const pick = (id) => { onChange({preset:id}); setOpen(false); };
+  const inp = {border:"1px solid #d1d5db",borderRadius:4,padding:"5px 8px",font:"400 12px/16px Roboto",color:"#0f172a",outline:"none",width:"100%",boxSizing:"border-box"};
+  return (
+    <div style={{position:"relative"}}>
+      <button type="button" onClick={()=>setOpen(o=>!o)} style={{display:"inline-flex",alignItems:"center",gap:8,border:"1px solid "+(value?"#2563eb":"#d1d5db"),background:value?"#eff6ff":"#fff",color:value?"#1d4ed8":"#374151",borderRadius:4,padding:"6px 12px",font:"500 12px/16px Roboto",whiteSpace:"nowrap",cursor:"pointer"}}>
+        Follow up Dt{value ? ": "+fuLabel(value) : ""}
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.4"/></svg>
+      </button>
+      {open && <div onClick={()=>setOpen(false)} style={{position:"fixed",inset:0,zIndex:40}}></div>}
+      {open && (
+        <div style={{position:"absolute",left:0,top:"calc(100% + 6px)",zIndex:41,width:244,background:"#fff",border:"1px solid #e2e8f0",borderRadius:8,boxShadow:"0 12px 28px rgba(15,23,42,0.14)",padding:12,display:"flex",flexDirection:"column",gap:8}}>
+          {FU_PRESETS.map(x=>(
+            <button key={x.id} type="button" onClick={()=>pick(x.id)} style={{textAlign:"left",border:"none",background:value&&value.preset===x.id?"#eff6ff":"transparent",color:"#0f172a",borderRadius:4,padding:"6px 8px",font:"400 13px/18px Roboto",whiteSpace:"nowrap",cursor:"pointer"}}>{x.label}</button>
+          ))}
+          <div style={{borderTop:"1px solid #eef0f3",paddingTop:10,display:"flex",flexDirection:"column",gap:6}}>
+            <span style={{font:"500 11px/14px Roboto",color:"#64748b"}}>Custom range</span>
+            <input type="date" value={from} onChange={e=>setFrom(e.target.value)} style={inp} />
+            <input type="date" value={to} onChange={e=>setTo(e.target.value)} style={inp} />
+            <div style={{display:"flex",justifyContent:"space-between",gap:8}}>
+              <button type="button" onClick={()=>{setFrom("");setTo("");onChange(null);setOpen(false);}} style={{border:"1px solid #d1d5db",background:"#fff",color:"#374151",borderRadius:4,padding:"5px 12px",font:"500 12px/16px Roboto",whiteSpace:"nowrap",cursor:"pointer"}}>Clear</button>
+              <button type="button" disabled={!from&&!to} onClick={()=>{onChange({from,to});setOpen(false);}} style={{border:"none",background:"#1677FF",opacity:(from||to)?1:0.5,color:"#fff",borderRadius:4,padding:"5px 14px",font:"500 12px/16px Roboto",whiteSpace:"nowrap",cursor:"pointer"}}>Apply</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+function AddNoteModal({ row, title="Add Note & Follow-up Date", initialDate="", onSave, onClose }) {
   const [note, setNote] = useP("");
-  const [date, setDate] = useP("");
+  const [date, setDate] = useP(initialDate);
   const canSave = note.trim() && date;
   const fmtDate = (d) => { if(!d) return ""; const [y,m,dd]=d.split("-"); return `${m}/${dd}/${y.slice(2)}`; };
   React.useEffect(()=>{
@@ -1845,7 +1958,7 @@ function AddNoteModal({ row, onSave, onClose }) {
   return (
     <div onClick={onClose} style={{position:"fixed",inset:0,zIndex:9999,background:"rgba(0,0,0,0.3)",display:"flex",alignItems:"center",justifyContent:"center"}}>
       <div onClick={e=>e.stopPropagation()} style={{background:"#fff",borderRadius:10,padding:"28px 32px",width:440,boxShadow:"0 12px 40px rgba(15,23,42,0.18)",display:"flex",flexDirection:"column",gap:16}}>
-        <div style={{font:"600 16px/22px Roboto",color:"#0f172a"}}>Add Note &amp; Follow-up Date</div>
+        <div style={{font:"600 16px/22px Roboto",color:"#0f172a"}}>{title}</div>
         {row && <div style={{font:"400 12px/16px Roboto",color:"#64748b"}}>{row.name} · {row.mrn}</div>}
         <div style={{display:"flex",flexDirection:"column",gap:6}}>
           <label style={{font:"500 12px/16px Roboto",color:"#374151"}}>Note <span style={{color:"#ef4444"}}>*</span></label>
@@ -1866,7 +1979,7 @@ function AddNoteModal({ row, onSave, onClose }) {
     </div>
   );
 }
-if(typeof window!=="undefined") window.AddNoteModal = AddNoteModal;
+if(typeof window!=="undefined") Object.assign(window,{AddNoteModal,FollowUpCell,FollowUpFilter,fuMatch,fuParse,fuISO,fuLabel});
 
 function ARVRow({ row, expanded, onToggle, onPatient, onEnterDetails, entry, reviewed, onReviewed, onFollowUp, showLeftBar, density="comfortable", showRowShadow=true, chevronStyle="triangle", checkboxAccent="#2563eb" }) {
   const accent = "#2563eb";
@@ -2574,6 +2687,10 @@ function Prototype() {
   const [docsFromDetail, setDocsFromDetail] = useP(false);
   const [savedDrawer, setSavedDrawer] = useP(null);
   const [review, setReview]   = useP(false);
+  React.useEffect(()=>{
+    const S={ intake:["Intake",["E-referral","Patient intake","Automation Log","Eligibility Pre-Verification"],intakeSub], eligibility:["Eligibility",["Eligibility Batch View","Eligibility Request View","Automation Log","Patient Eligibility Summary View","Alert Adjudication"],eligSub], authorization:["Authorization",["Patient Auth Summary View","Auth Request View","Automation Log"],authSub], cdm:["Scheduling",["Scheduling Request View","Schedule Changes","Automation Log"],cdmSub], assessments:["Assessments",["Assessment Request View","Automation Log"],asmtSub], notifications:["Notifications",["Notifications View","Automation Log"],notifSub], preclaims:["PCR",["PCR View","Automation Log"],preSub], rcd:["Claims",["Claim Status View","Claim Batch View","Automation Log"],rcdSub], remits:["Remits",["Denial Management","Cash Posting","Automation Log"],remitsSub], docext:["Doc Extraction",["Doc Extraction View","Automation Log"],docxSub], audit_f2f:["F2F Audit",["Request View"],0], audit_prebill:["Pre-Bill Audit",["Request View","Automation Log"],prebillSub] };
+    const x=S[section]; window.__colScreen = x ? { menu:x[0], sub:x[1][x[2]]||x[1][0] } : null;
+  });
   const [tweaks, setTweak]    = useTweaks(TWEAK_DEFAULTS);
 
   // Holds the payload key to open the drawer with, or null when closed.
@@ -2598,7 +2715,7 @@ function Prototype() {
   window.__pcrTerminate = (r) => { setPcrTermReturn(eligDrawer || "medicare_advantage"); setEligDrawer(null); setPcrTermRow(r); };
   const rowToPatient = (r) => r ? { name:r.name, mrn:r.mrn, memberId:r.mid || r.memId, payorType:r.ptype || r.payor, payorSource:r.src || r.payorSrc, gateway:(r.gw && r.gw!=="-") ? r.gw : undefined, mode:r.mode } : null;
 
-  const syncDash = () => { if (section==="dashboard") return; const M={authorization:"auth",preclaims:"pcr",notifications:"notif",cdm:"cdm",docext:"docext",remits:"remits",rcd:"claim",assessments:"assess",audit_f2f:"audit",audit_prebill:"audit",eligibility:"elig"}; const k = section==="intake" ? (intakeSub===1?"intakePt":"referral") : (M[section]||"elig"); window.__v2LastDash = null; setDashTab(k); };
+  const syncDash = () => { if (section==="dashboard") return; const M={authorization:"auth",preclaims:"pcr",notifications:"notif",cdm:"cdm",docext:"docext",remits:"remits",rcd:"claim",assessments:"assess",audit_f2f:"audit",audit_prebill:"audit",audit_vpoc:"vpoc",eligibility:"elig"}; const k = section==="intake" ? (intakeSub===1?"intakePt":intakeSub===3?"preverif":"referral") : (M[section]||"elig"); window.__v2LastDash = null; setDashTab(k); };
   const goHome = () => { setDetail(null); setEligDrawer(null); setAuthReasonFilter(null); syncDash(); setSection("dashboard"); setEligSub(0); };
   const goSection = (k) => { setDetail(null); setEligAlert(null); setAuthReasonFilter(null); if(k==="dashboard") syncDash(); if(k==="eligibility" && window.__demoVersion==="hchb") setEligSub(1); setSection(k); };
   React.useEffect(()=>{
@@ -2617,6 +2734,7 @@ function Prototype() {
       }
       window.__recForDrawer = { kind:ctxKind, row }; setEligInitAutoLog(false); setEligNotifOnly(hasMrn ? false : "rec_" + ctxKind); setEligTab("rec_" + ctxKind);
       const pt = rowToPatient(pr) || {}; if (!hasMrn) { pt.mrn = "—"; pt.memberId = "—"; } setDrawerPatient(pt); setEligDrawer(/cameron/i.test(pr&&pr.name||"")?"cameron_williamson":"medicare_advantage"); };
+    window.__openVpocDrawer = (r) => { window.__vpocForDrawer = r; setEligInitAutoLog(false); setEligNotifOnly(false); setEligTab("vpoc"); setDrawerPatient(rowToPatient(r)); setEligDrawer(/cameron/i.test(r&&r.name||"")?"cameron_williamson":"medicare_advantage"); };
     window.__openBatchEligDrawer = (r) => { window.__batchForDrawer = r; setEligInitAutoLog(false); setEligNotifOnly("eligStd"); setEligTab("elig"); setDrawerPatient(rowToPatient(r)); setEligDrawer(/cameron/i.test(r&&r.name||"")?"cameron_williamson":"medicare_advantage"); };
     window.__openV2Drawer = (kind, r) => { window.__v2DrawerFocus = { kind, row:r }; setEligInitAutoLog(false); setEligNotifOnly(false); setEligTab("v2" + kind); setDrawerPatient(rowToPatient(r)); setEligDrawer(/cameron/i.test(r&&r.name||"")?"cameron_williamson":"medicare_advantage"); };
     window.__openReferralLog = (r) => { window.__referralForDrawer = r; setEligInitAutoLog(true); setEligAutoLogSubTab("referral"); setEligNotifOnly("referral"); setEligTab("referral"); setDrawerPatient(rowToPatient(r)); setEligDrawer(/cameron/i.test(r&&r.name||"")?"cameron_williamson":"medicare_advantage"); };
@@ -2664,6 +2782,7 @@ function Prototype() {
             }
           }}
           onPcrNav={(nav)=>{ setDetail(null); setEligDrawer(null); setEligAlert(null); setRcdNaFocus(nav && nav.type ? {...nav, ts:Date.now()} : null); setSection("preclaims"); setPreSub(0); }}
+          onPreVerifNav={()=>{ setDetail(null); setEligDrawer(null); setEligAlert(null); setSection("intake"); setIntakeSub(3); }}
           onReferralNav={(nav)=>{ setDetail(null); setEligDrawer(null); setEligAlert(null); window.__ierFocus = nav ? {...nav, ts:Date.now()} : null; setSection("intake"); setIntakeSub(0); }}
           onEligSectionNav={(nav)=>{ window.__ervFocus = { ...nav, ts:Date.now() }; setDetail(null); setEligDrawer(null); setEligAlert(null); setSection("eligibility"); setEligSub(nav && nav.section==="alert" ? 4 : 1); }}
           onNotifNav={(nav)=>{ setDetail(null); setEligDrawer(null); setEligAlert(null); setNotifFocus(nav ? {...nav, ts:Date.now()} : null); setSection("notifications"); setNotifSub(0); }}
@@ -2709,6 +2828,7 @@ function Prototype() {
             const isLeslie  = /leslie/.test(name);
             const isGuy     = /guy\s+hawkins/.test(name);
             setEligTab((row && row.__tab) || "elig"); setDrawerPatient(rowToPatient(row));
+            if (window.__demoVersion === "hchb" && !/cody/.test(name)) { setEligDrawer(row && row.cov === "mixed" ? "guy_mixed" : row && row.cov === "inactive" ? "guy_inactive" : row && row.payor === "Medicare" ? "guy_medicare" : /marvin/.test(name) ? "guy_noalerts" : "guy_hawkins"); return; }
             setEligDrawer(isCameron ? "cameron_williamson" : isRobert ? "robert_fox" : isGuy ? "guy_hawkins" : isLeslie ? "leslie_alexander" : "medicare_advantage");
           }}
         />
@@ -2745,6 +2865,7 @@ function Prototype() {
       {section==="audit_f2f" && (
         <F2FAuditSection sub={auditSub} onSub={setAuditSub} />
       )}
+      {section==="audit_vpoc" && <VPOCAuditSection />}
       {section==="audit_prebill" && (
         <PreBillAuditSection sub={prebillSub} onSub={setPrebillSub} />
       )}
